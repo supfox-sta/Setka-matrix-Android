@@ -11,6 +11,9 @@ package io.element.android.features.messages.impl.attachments.preview
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -185,6 +188,25 @@ private fun AttachmentPreviewContent(
             }
         }
         val mimeType = (state.attachment as? Attachment.Media)?.localMedia?.info?.mimeType
+        val editorTool = remember { mutableStateOf<Int?>(null) }
+        if (mimeType?.isMimeTypeImage() == true) {
+            ImageEditToolsRow(onTool = { editorTool.value = it })
+        }
+        editorTool.value?.let { toolIndex ->
+            val media = (state.attachment as? Attachment.Media)?.localMedia
+            if (media != null) {
+                io.element.android.features.messages.impl.messagecomposer.legacygallery.SetkaPhotoEditor(
+                    source = media.uri,
+                    initialTool = toolIndex,
+                    stickerPacks = io.element.android.features.messages.impl.messagecomposer.setka.SetkaStickerPacksCache.packs,
+                    onDismiss = { editorTool.value = null },
+                    onDone = { newUri ->
+                        state.eventSink(AttachmentsPreviewEvent.ReplaceImage(newUri))
+                        editorTool.value = null
+                    },
+                )
+            }
+        }
         if (mimeType?.isMimeTypeImage() == true) {
             ImageOptimizationSelector(state.mediaOptimizationSelectorState)
         } else if (mimeType?.isMimeTypeVideo() == true) {
@@ -217,27 +239,74 @@ private fun AttachmentPreviewContent(
 }
 
 @Composable
+private fun ImageEditToolsRow(onTool: (Int) -> Unit) {
+    // Order matches the editor's EditorTool enum: Draw, Text, Sticker, Crop.
+    val tools = listOf("Обрезка" to 3, "Кисть" to 0, "Текст" to 1, "Стикеры" to 2)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        tools.forEach { (label, index) ->
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(38.dp)
+                    .clip(RoundedCornerShape(19.dp))
+                    .background(ElementTheme.colors.bgSubtleSecondary)
+                    .niceClickable { onTool(index) },
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = label,
+                    style = ElementTheme.typography.fontBodyMdMedium,
+                    color = ElementTheme.colors.textPrimary,
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun ImageOptimizationSelector(state: MediaOptimizationSelectorState) {
     if (state.displayMediaSelectorViews == true) {
+        // Telegram-style compact "SD / HD" chip instead of a full-width settings row.
+        val optimized = state.isImageOptimizationEnabled.orFalse()
         Row(
-            modifier = Modifier.fillMaxWidth()
-                .niceClickable {
-                    state.isImageOptimizationEnabled?.let { value ->
-                        state.eventSink(MediaOptimizationSelectorEvent.SelectImageOptimization(!value))
-                    }
-                }
-                .padding(horizontal = 16.dp, vertical = 16.dp)
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.End,
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                modifier = Modifier.weight(1f).align(Alignment.CenterVertically),
-                text = stringResource(R.string.screen_media_upload_preview_optimize_image_quality_title),
-                style = ElementTheme.typography.fontBodyLgRegular,
+                modifier = Modifier
+                    .padding(end = 10.dp)
+                    .weight(1f),
+                text = if (optimized) "Сжатое фото — быстрее отправляется" else "Оригинал — максимальное качество",
+                style = ElementTheme.typography.fontBodySmRegular,
+                color = ElementTheme.colors.textSecondary,
             )
-            Switch(
-                modifier = Modifier.height(32.dp),
-                checked = state.isImageOptimizationEnabled.orFalse(),
-                onCheckedChange = { value -> state.eventSink(MediaOptimizationSelectorEvent.SelectImageOptimization(value)) },
-            )
+            Box(
+                modifier = Modifier
+                    .height(34.dp)
+                    .clip(RoundedCornerShape(17.dp))
+                    .background(ElementTheme.colors.bgSubtleSecondary)
+                    .niceClickable {
+                        state.isImageOptimizationEnabled?.let { value ->
+                            state.eventSink(MediaOptimizationSelectorEvent.SelectImageOptimization(!value))
+                        }
+                    }
+                    .padding(horizontal = 18.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = if (optimized) "SD" else "HD",
+                    style = ElementTheme.typography.fontBodyMdMedium,
+                    color = ElementTheme.colors.iconAccentPrimary,
+                )
+            }
         }
     }
 }

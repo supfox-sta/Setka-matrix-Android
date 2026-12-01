@@ -109,6 +109,8 @@ interface AppPreferencesStore {
     fun getCustomizationDefaultRoomWallpaperStyleFlow(): Flow<String?>
 
     suspend fun setCustomizationEnableChatAnimations(enabled: Boolean)
+    suspend fun setFastReactionEmoji(emoji: String)
+    fun getFastReactionEmojiFlow(): Flow<String>
     fun getCustomizationEnableChatAnimationsFlow(): Flow<Boolean>
 
     suspend fun setCustomizationEnableBlurEffects(enabled: Boolean)

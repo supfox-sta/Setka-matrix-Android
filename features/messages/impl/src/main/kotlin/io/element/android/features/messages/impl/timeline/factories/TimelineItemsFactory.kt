@@ -95,7 +95,22 @@ class TimelineItemsFactory(
                 newTimelineItemStates.add(updatedItem)
             }
         }
-        val result = timelineItemGrouper.group(newTimelineItemStates).toImmutableList()
+        // Setka: hide "message deleted" placeholders and collapse runs of consecutive call events into one.
+        val visibleStates = ArrayList<TimelineItem>(newTimelineItemStates.size)
+        for (item in newTimelineItemStates) {
+            if (item is TimelineItem.Event) {
+                if (item.content is io.element.android.features.messages.impl.timeline.model.event.TimelineItemRedactedContent) continue
+                val isCall = item.content is io.element.android.features.messages.impl.timeline.model.event.TimelineItemRtcNotificationContent
+                val last = visibleStates.lastOrNull()
+                if (isCall && last is TimelineItem.Event &&
+                    last.content is io.element.android.features.messages.impl.timeline.model.event.TimelineItemRtcNotificationContent
+                ) {
+                    continue
+                }
+            }
+            visibleStates.add(item)
+        }
+        val result = timelineItemGrouper.group(visibleStates).toImmutableList()
         this._timelineItems.emit(result)
     }
 

@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -230,28 +231,16 @@ internal fun TimelineItemRow(
 private fun Modifier.focusedEvent(
     focusedEventOffset: Dp,
 ): Modifier {
-    val highlightedLineColor = ElementTheme.colors.borderAccentSubtle
-    val gradientColors = gradientSubtleColors()
-    val verticalOffset = focusedEventOffset.toPx()
-    val verticalRatio = 0.7f
-    return drawWithCache {
-        val brush = Brush.verticalGradient(
-            colors = gradientColors,
-            endY = size.height * verticalRatio,
-        )
-        onDrawBehind {
-            drawRect(
-                brush,
-                topLeft = Offset(0f, verticalOffset),
-                size = Size(size.width, size.height * verticalRatio)
-            )
-            drawLine(
-                highlightedLineColor,
-                start = Offset(0f, verticalOffset),
-                end = Offset(size.width, verticalOffset)
-            )
-        }
-    }.padding(top = 4.dp)
+    // Telegram-like: the opened message is simply tinted for a moment, then the tint fades out.
+    val tint = ElementTheme.colors.bgAccentRest
+    val alpha = androidx.compose.runtime.remember { androidx.compose.animation.core.Animatable(0.22f) }
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        kotlinx.coroutines.delay(1200)
+        alpha.animateTo(0f, androidx.compose.animation.core.tween(900))
+    }
+    return drawBehind {
+        drawRect(tint.copy(alpha = alpha.value))
+    }
 }
 
 @PreviewsDayNight

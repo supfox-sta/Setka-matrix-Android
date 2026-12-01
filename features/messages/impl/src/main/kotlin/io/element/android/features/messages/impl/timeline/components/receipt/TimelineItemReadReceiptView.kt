@@ -64,15 +64,27 @@ fun TimelineItemReadReceiptView(
                     hideFromAccessibility()
                 }
             ) {
-                ReadReceiptsAvatars(
-                    receipts = state.receipts,
+                // Setka: double tick instead of the readers' avatars; readers list opens on tap.
+                Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(4.dp))
-                        .clickable {
-                            onReadReceiptsClick()
-                        }
+                        .clickable { onReadReceiptsClick() }
                         .padding(2.dp)
-                )
+                        .size(width = 22.dp, height = 16.dp),
+                ) {
+                    Icon(
+                        modifier = Modifier.size(16.dp).align(Alignment.CenterStart),
+                        imageVector = CompoundIcons.Check(),
+                        contentDescription = computeReceiptDescription(state.receipts),
+                        tint = ElementTheme.colors.iconAccentPrimary,
+                    )
+                    Icon(
+                        modifier = Modifier.size(16.dp).align(Alignment.CenterEnd),
+                        imageVector = CompoundIcons.Check(),
+                        contentDescription = null,
+                        tint = ElementTheme.colors.iconAccentPrimary,
+                    )
+                }
             }
         }
     } else {
@@ -96,7 +108,7 @@ fun TimelineItemReadReceiptView(
                     ReadReceiptsRow(modifier = modifier) {
                         Icon(
                             modifier = Modifier.padding(2.dp),
-                            imageVector = CompoundIcons.CheckCircle(),
+                            imageVector = CompoundIcons.Check(),
                             contentDescription = stringResource(id = CommonStrings.common_sent),
                             tint = ElementTheme.colors.iconSecondary
                         )

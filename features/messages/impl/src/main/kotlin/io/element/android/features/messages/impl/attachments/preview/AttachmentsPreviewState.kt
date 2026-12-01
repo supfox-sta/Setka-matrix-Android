@@ -21,6 +21,7 @@ data class AttachmentsPreviewState(
     val mediaOptimizationSelectorState: MediaOptimizationSelectorState,
     val displayFileTooLargeError: Boolean,
     val eventSink: (AttachmentsPreviewEvent) -> Unit,
+    val stickerPacks: List<io.element.android.features.messages.impl.messagecomposer.setka.SetkaStickerPack> = emptyList(),
 )
 
 @Immutable

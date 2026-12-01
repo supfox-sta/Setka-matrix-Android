@@ -93,6 +93,9 @@ class CustomizationPresenter(
         val defaultRoomWallpaperStyle by remember {
             appPreferencesStore.getCustomizationDefaultRoomWallpaperStyleFlow()
         }.collectAsState(initial = null)
+        val fastReactionEmoji by remember {
+            appPreferencesStore.getFastReactionEmojiFlow()
+        }.collectAsState(initial = "❤️")
         val enableChatAnimations by remember {
             appPreferencesStore.getCustomizationEnableChatAnimationsFlow()
         }.collectAsState(initial = true)
@@ -180,6 +183,9 @@ class CustomizationPresenter(
                     }
                     is CustomizationEvents.SetDefaultRoomWallpaperStyle -> {
                         appPreferencesStore.setCustomizationDefaultRoomWallpaperStyle(event.style)
+                    }
+                    is CustomizationEvents.SetFastReactionEmoji -> {
+                        appPreferencesStore.setFastReactionEmoji(event.emoji)
                     }
                     is CustomizationEvents.SetEnableChatAnimations -> {
                         appPreferencesStore.setCustomizationEnableChatAnimations(event.enabled)
@@ -287,6 +293,7 @@ class CustomizationPresenter(
             homeBackgroundImageUri = homeBackgroundImageUri,
             defaultRoomWallpaperStyle = defaultRoomWallpaperStyle,
             enableChatAnimations = enableChatAnimations,
+            fastReactionEmoji = fastReactionEmoji,
             enableBlurEffects = enableBlurEffects,
             callAudioBackgroundStyle = callAudioBackgroundStyle,
             callPreferEarpieceByDefault = callPreferEarpieceByDefault,

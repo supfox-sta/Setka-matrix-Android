@@ -32,6 +32,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.unit.LayoutDirection
@@ -68,6 +69,7 @@ fun MessageEventBubble(
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     modifier: Modifier = Modifier,
+    onDoubleClick: (() -> Unit)? = null,
     content: @Composable BoxScope.() -> Unit = {},
 ) {
     val clickableModifier = if (isTalkbackActive()) {
@@ -77,6 +79,7 @@ fun MessageEventBubble(
             .combinedClickable(
                 onClick = onClick,
                 onLongClick = onLongClick,
+                onDoubleClick = onDoubleClick,
                 indication = ripple(),
                 interactionSource = interactionSource
             )
@@ -99,12 +102,13 @@ fun MessageEventBubble(
     val radiusPx = (avatarRadius + SENDER_AVATAR_BORDER_WIDTH).toPx()
     val yOffsetPx = -(NEGATIVE_MARGIN_FOR_BUBBLE + avatarRadius).toPx()
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    BoxWithConstraints(
+    // Perf: no BoxWithConstraints (subcomposition per bubble) and no offscreen layer unless the avatar cut-out needs it.
+    Box(
         modifier = modifier
             .graphicsLayer {
                 shape = bubbleShape
                 clip = true
-                compositingStrategy = CompositingStrategy.Offscreen
+                compositingStrategy = if (state.cutTopStart) CompositingStrategy.Offscreen else CompositingStrategy.Auto
             }
             .drawWithContent {
                 drawRect(backgroundBubbleBrush)
@@ -128,12 +132,19 @@ fun MessageEventBubble(
         Box(
             modifier = Modifier
                 .testTag(TestTags.messageBubble)
-                .widthIn(
-                    min = MIN_BUBBLE_WIDTH,
-                    max = (constraints.maxWidth * bubbleWidthRatio)
-                        .toInt()
-                        .toDp()
-                )
+                .layout { measurable, constraints ->
+                    val maxW = (constraints.maxWidth * bubbleWidthRatio).toInt()
+                    val minW = minOf(MIN_BUBBLE_WIDTH.roundToPx(), maxW)
+                    val placeable = measurable.measure(
+                        androidx.compose.ui.unit.Constraints(
+                            minWidth = minW,
+                            maxWidth = maxW.coerceAtLeast(minW),
+                            minHeight = constraints.minHeight,
+                            maxHeight = constraints.maxHeight,
+                        )
+                    )
+                    layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+                }
                 .then(clickableModifier),
         ) {
             CompositionLocalProvider(LocalBubbleBaseColor provides bubbleBaseColor) {
@@ -151,21 +162,23 @@ object MessageEventBubbleDefaults {
         bubbleRadius: androidx.compose.ui.unit.Dp,
     ): Shape {
         val topLeftCorner = if (cutTopStart) 0.dp else bubbleRadius
+        // Telegram-like: joined corners of grouped bubbles stay slightly rounded instead of square.
+        val inner = minOf(4.dp, bubbleRadius)
         return when (groupPosition) {
             TimelineItemGroupPosition.First -> if (isMine) {
-                RoundedCornerShape(bubbleRadius, bubbleRadius, 0.dp, bubbleRadius)
+                RoundedCornerShape(bubbleRadius, bubbleRadius, inner, bubbleRadius)
             } else {
-                RoundedCornerShape(topLeftCorner, bubbleRadius, bubbleRadius, 0.dp)
+                RoundedCornerShape(topLeftCorner, bubbleRadius, bubbleRadius, inner)
             }
             TimelineItemGroupPosition.Middle -> if (isMine) {
-                RoundedCornerShape(bubbleRadius, 0.dp, 0.dp, bubbleRadius)
+                RoundedCornerShape(bubbleRadius, inner, inner, bubbleRadius)
             } else {
-                RoundedCornerShape(0.dp, bubbleRadius, bubbleRadius, 0.dp)
+                RoundedCornerShape(inner, bubbleRadius, bubbleRadius, inner)
             }
             TimelineItemGroupPosition.Last -> if (isMine) {
-                RoundedCornerShape(bubbleRadius, 0.dp, bubbleRadius, bubbleRadius)
+                RoundedCornerShape(bubbleRadius, inner, bubbleRadius, bubbleRadius)
             } else {
-                RoundedCornerShape(0.dp, bubbleRadius, bubbleRadius, bubbleRadius)
+                RoundedCornerShape(inner, bubbleRadius, bubbleRadius, bubbleRadius)
             }
             TimelineItemGroupPosition.None ->
                 RoundedCornerShape(
@@ -196,7 +209,7 @@ object MessageEventBubbleDefaults {
         } else {
             parseSetkaColorOrNull(customization.incomingBubbleGradientToColorHex)
         } ?: from
-        return Brush.verticalGradient(colors = listOf(from, to))
+        return Brush.linearGradient(colors = listOf(from, to))
     }
 
 }

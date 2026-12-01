@@ -20,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Modifier
+import io.element.android.libraries.designsystem.modifiers.pressScale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
@@ -150,11 +151,18 @@ fun ListItem(
         }
     }
 
+    val rowInteractionSource = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     androidx.compose.material3.ListItem(
         headlineContent = decoratedHeadlineContent,
         modifier = if (onClick != null) {
             Modifier
-                .clickable(enabled = enabled || alwaysClickable, onClick = onClick)
+                .pressScale(rowInteractionSource, 0.98f)
+                .clickable(
+                    interactionSource = rowInteractionSource,
+                    indication = androidx.compose.foundation.LocalIndication.current,
+                    enabled = enabled || alwaysClickable,
+                    onClick = onClick,
+                )
                 .then(modifier)
         } else {
             modifier

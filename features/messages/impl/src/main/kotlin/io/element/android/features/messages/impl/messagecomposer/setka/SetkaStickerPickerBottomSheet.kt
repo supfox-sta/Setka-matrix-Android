@@ -46,6 +46,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
 import io.element.android.compound.theme.ElementTheme
 import io.element.android.compound.tokens.generated.CompoundIcons
 import io.element.android.features.messages.impl.R
@@ -221,16 +224,36 @@ fun SetkaStickerPickerBottomSheet(
             }
 
             if (packs.isNotEmpty()) {
-                FlowRow(
+                androidx.compose.foundation.layout.Row(
+                    modifier = Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
                     packs.forEach { pack ->
-                        FilterChip(
-                            selected = selectedPack?.id == pack.id,
-                            onClick = { selectedPackId = pack.id },
-                            label = { Text(pack.name) },
-                        )
+                        val isSel = selectedPack?.id == pack.id
+                        val first = pack.stickers.firstOrNull()
+                        val shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp)
+                        androidx.compose.foundation.layout.Box(
+                            modifier = Modifier
+                                .size(52.dp)
+                                .clip(shape)
+                                .background(if (isSel) ElementTheme.colors.bgSubtlePrimary else androidx.compose.ui.graphics.Color.Transparent)
+                                .border(if (isSel) 2.dp else 0.dp, if (isSel) ElementTheme.colors.borderFocused else androidx.compose.ui.graphics.Color.Transparent, shape)
+                                .clickable { selectedPackId = pack.id }
+                                .padding(4.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (first != null) {
+                                AsyncImage(
+                                    model = MediaRequestData(MediaSource(first.mxcUrl), MediaRequestData.Kind.Content),
+                                    contentDescription = pack.name,
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentScale = ContentScale.Fit,
+                                )
+                            } else {
+                                Text(text = pack.name.take(1), style = ElementTheme.typography.fontHeadingMdBold)
+                            }
+                        }
                     }
                 }
             }

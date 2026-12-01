@@ -43,6 +43,8 @@ import io.element.android.compound.theme.ElementTheme
 import io.element.android.features.messages.impl.timeline.aTimelineItemEvent
 import io.element.android.features.messages.impl.timeline.components.ATimelineItemEventRow
 import io.element.android.features.messages.impl.timeline.components.LocalBubbleBaseColor
+import io.element.android.features.messages.impl.timeline.components.LocalSetkaAlbum
+import io.element.android.features.messages.impl.timeline.components.SetkaAlbumGrid
 import io.element.android.features.messages.impl.timeline.components.layout.ContentAvoidingLayout
 import io.element.android.features.messages.impl.timeline.components.layout.ContentAvoidingLayoutData
 import io.element.android.features.messages.impl.timeline.model.TimelineItemGroupPosition
@@ -78,6 +80,11 @@ fun TimelineItemImageView(
     val a11yLabel = stringResource(CommonStrings.common_image)
     val description = content.caption?.let { "$a11yLabel: $it" } ?: a11yLabel
     val imageBorderColor = LocalBubbleBaseColor.current.copy(alpha = 0.88f)
+    val album = LocalSetkaAlbum.current
+    if (album != null && album.items.size > 1) {
+        SetkaAlbumGrid(album = album, modifier = modifier)
+        return
+    }
     Column(modifier = modifier) {
         val containerModifier = if (content.showCaption) {
             Modifier.clip(RoundedCornerShape(10.dp))

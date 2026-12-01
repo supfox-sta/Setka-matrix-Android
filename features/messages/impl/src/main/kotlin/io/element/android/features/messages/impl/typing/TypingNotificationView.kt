@@ -48,28 +48,16 @@ import kotlinx.collections.immutable.ImmutableList
 fun typingNotificationPlainText(
     context: android.content.Context,
     typingMembers: ImmutableList<TypingRoomMember>,
+    isDm: Boolean = false,
 ): String? {
     if (typingMembers.isEmpty()) return null
-    val names = when (typingMembers.size) {
-        1 -> typingMembers[0].disambiguatedDisplayName
-        2 -> context.getString(
-            R.string.screen_room_typing_two_members,
-            typingMembers[0].disambiguatedDisplayName,
-            typingMembers[1].disambiguatedDisplayName,
-        )
-        else -> context.resources.getQuantityString(
-            R.plurals.screen_room_typing_many_members,
-            typingMembers.size - 2,
-            typingMembers[0].disambiguatedDisplayName,
-            typingMembers[1].disambiguatedDisplayName,
-            typingMembers.size - 2,
-        )
+    if (isDm) return "печатает…"
+    val first = typingMembers[0].disambiguatedDisplayName
+    return when (typingMembers.size) {
+        1 -> "$first печатает…"
+        2 -> "$first и ${typingMembers[1].disambiguatedDisplayName} печатают…"
+        else -> "$first, ${typingMembers[1].disambiguatedDisplayName} и ещё ${typingMembers.size - 2} печатают…"
     }
-    val template = context.resources.getQuantityString(
-        R.plurals.screen_room_typing_notification,
-        typingMembers.size,
-    )
-    return template.replace("<>", names)
 }
 
 @Suppress("MultipleEmitters") // False positive

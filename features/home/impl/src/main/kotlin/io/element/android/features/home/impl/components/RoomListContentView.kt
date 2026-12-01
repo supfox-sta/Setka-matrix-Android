@@ -10,6 +10,10 @@ package io.element.android.features.home.impl.components
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
+import io.element.android.features.home.impl.spacefilters.SpaceFiltersEvent
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -198,26 +202,85 @@ private fun RoomsView(
 ) {
     val isSpaceFilterSelected = spaceFiltersState is SpaceFiltersState.Selected
     val hasAnyFilterSelected = filtersState.hasAnyFilterSelected || isSpaceFilterSelected
-    if (state.summaries.isEmpty() && hasAnyFilterSelected) {
-        EmptyViewForFilterStates(
-            selectedFilters = filtersState.selectedFilters(),
-            isSpaceFilterSelected = isSpaceFilterSelected,
-            modifier = modifier.fillMaxSize()
-        )
-    } else {
-        RoomsViewList(
-            state = state,
-            hideInvitesAvatars = hideInvitesAvatars,
-            eventSink = eventSink,
-            onSetUpRecoveryClick = onSetUpRecoveryClick,
-            onConfirmRecoveryKeyClick = onConfirmRecoveryKeyClick,
-            onRoomClick = onRoomClick,
-            statusEmojiByUserId = statusEmojiByUserId,
-            contentPadding = contentPadding,
-            lazyListState = lazyListState,
-            modifier = modifier.fillMaxSize(),
-        )
+    Column(modifier = modifier.fillMaxSize()) {
+        SpaceFolderRow(spaceFiltersState)
+        if (state.summaries.isEmpty() && hasAnyFilterSelected) {
+            EmptyViewForFilterStates(
+                selectedFilters = filtersState.selectedFilters(),
+                isSpaceFilterSelected = isSpaceFilterSelected,
+                modifier = Modifier.weight(1f).fillMaxWidth()
+            )
+        } else {
+            RoomsViewList(
+                state = state,
+                hideInvitesAvatars = hideInvitesAvatars,
+                eventSink = eventSink,
+                onSetUpRecoveryClick = onSetUpRecoveryClick,
+                onConfirmRecoveryKeyClick = onConfirmRecoveryKeyClick,
+                onRoomClick = onRoomClick,
+                statusEmojiByUserId = statusEmojiByUserId,
+                contentPadding = contentPadding,
+                lazyListState = lazyListState,
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+            )
+        }
     }
+}
+
+/** Telegram-style folders: "All" plus one chip per top-level space; a space shows only its own chats. */
+@Composable
+private fun SpaceFolderRow(spaceFiltersState: SpaceFiltersState) {
+    val filters = when (spaceFiltersState) {
+        is SpaceFiltersState.Unselected -> spaceFiltersState.availableFilters
+        is SpaceFiltersState.Selected -> spaceFiltersState.availableFilters
+        else -> return
+    }.filter { it.level == 0 }
+    if (filters.isEmpty()) return
+    val selectedId = (spaceFiltersState as? SpaceFiltersState.Selected)?.selectedFilter?.spaceRoom?.roomId
+    androidx.compose.foundation.lazy.LazyRow(
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        item(key = "all") {
+            FolderChip(
+                label = "Все",
+                selected = selectedId == null,
+                onClick = {
+                    (spaceFiltersState as? SpaceFiltersState.Selected)
+                        ?.eventSink?.invoke(SpaceFiltersEvent.Selected.ClearSelection)
+                },
+            )
+        }
+        items(filters.size, key = { filters[it].spaceRoom.roomId.value }) { i ->
+            val filter = filters[i]
+            FolderChip(
+                label = filter.spaceRoom.displayName,
+                selected = selectedId == filter.spaceRoom.roomId,
+                onClick = {
+                    when (spaceFiltersState) {
+                        is SpaceFiltersState.Unselected -> spaceFiltersState.eventSink(SpaceFiltersEvent.Unselected.Pick(filter))
+                        is SpaceFiltersState.Selected -> spaceFiltersState.eventSink(SpaceFiltersEvent.Selected.Pick(filter))
+                        else -> Unit
+                    }
+                },
+            )
+        }
+    }
+}
+
+@Composable
+private fun FolderChip(label: String, selected: Boolean, onClick: () -> Unit) {
+    Text(
+        text = label,
+        maxLines = 1,
+        style = ElementTheme.typography.fontBodyMdMedium,
+        color = if (selected) ElementTheme.colors.textOnSolidPrimary else ElementTheme.colors.textPrimary,
+        modifier = Modifier
+            .clip(androidx.compose.foundation.shape.RoundedCornerShape(18.dp))
+            .background(if (selected) ElementTheme.colors.bgActionPrimaryRest else ElementTheme.colors.bgSubtleSecondary)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+    )
 }
 
 @Composable

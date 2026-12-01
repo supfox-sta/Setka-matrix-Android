@@ -15,6 +15,13 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
+import androidx.compose.foundation.lazy.items
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.coroutines.launch
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -113,6 +120,7 @@ fun MediaViewerView(
         val pagerState = rememberPagerState(state.currentIndex, 0f) {
             state.listData.size
         }
+        val stripScope = androidx.compose.runtime.rememberCoroutineScope()
         LaunchedEffect(pagerState) {
             snapshotFlow { pagerState.currentPage }.collect { page ->
                 state.eventSink(MediaViewerEvents.OnNavigateTo(page))
@@ -121,6 +129,7 @@ fun MediaViewerView(
         HorizontalPager(
             state = pagerState,
             modifier = Modifier,
+            reverseLayout = true,
             // Pre-load previous and next pages
             beyondViewportPageCount = 1,
             key = { index -> state.listData[index].pagerKey },
@@ -184,6 +193,13 @@ fun MediaViewerView(
                                     showDivider = dataForPage.mediaInfo.mimeType.isMimeTypeVideo(),
                                     caption = dataForPage.mediaInfo.caption,
                                     onHeightChange = { bottomPaddingInPixels = it },
+                                    strip = {
+                                        MediaThumbnailStrip(
+                                            listData = state.listData,
+                                            currentPage = pagerState.currentPage,
+                                            onSelect = { index -> stripScope.launch { pagerState.animateScrollToPage(index) } },
+                                        )
+                                    },
                                 )
                             }
                         }
@@ -487,6 +503,25 @@ private fun MediaViewerTopBar(
         ),
         navigationIcon = { BackButton(onClick = onBackClick) },
         actions = {
+            // Setka: make "Save" and "Share" directly visible instead of hiding them in the details sheet.
+            IconButton(
+                enabled = actionsEnabled,
+                onClick = { eventSink(MediaViewerEvents.SaveOnDisk(data)) },
+            ) {
+                Icon(
+                    imageVector = CompoundIcons.Download(),
+                    contentDescription = stringResource(id = CommonStrings.action_save),
+                )
+            }
+            IconButton(
+                enabled = actionsEnabled,
+                onClick = { eventSink(MediaViewerEvents.Share(data)) },
+            ) {
+                Icon(
+                    imageVector = CompoundIcons.ShareAndroid(),
+                    contentDescription = stringResource(id = CommonStrings.action_share),
+                )
+            }
             IconButton(
                 enabled = actionsEnabled,
                 onClick = {
@@ -525,6 +560,7 @@ private fun MediaViewerBottomBar(
     showDivider: Boolean,
     onHeightChange: (Int) -> Unit,
     modifier: Modifier = Modifier,
+    strip: @Composable () -> Unit = {},
 ) {
     Column(
         modifier = modifier
@@ -547,6 +583,65 @@ private fun MediaViewerBottomBar(
                 overflow = TextOverflow.Ellipsis,
                 style = ElementTheme.typography.fontBodyLgRegular,
             )
+        }
+        strip()
+    }
+}
+
+/** Setka: gallery strip with small previews of the media around this one (Telegram / WhatsApp style). */
+@Composable
+private fun MediaThumbnailStrip(
+    listData: ImmutableList<MediaViewerPageData>,
+    currentPage: Int,
+    onSelect: (Int) -> Unit,
+) {
+    val items = remember(listData) {
+        listData.mapIndexedNotNull { index, data -> (data as? MediaViewerPageData.MediaViewerData)?.let { index to it } }
+    }
+    if (items.size < 2) return
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    LaunchedEffect(currentPage) {
+        val position = items.indexOfFirst { it.first == currentPage }
+        if (position >= 0) listState.animateScrollToItem((position - 2).coerceAtLeast(0))
+    }
+    androidx.compose.foundation.lazy.LazyRow(
+        state = listState,
+        // Same direction as the pager above (reverseLayout = true): swiping left moves the strip left.
+        reverseLayout = true,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 8.dp),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp),
+        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        items(items, key = { it.second.pagerKey }) { (index, data) ->
+            val selected = index == currentPage
+            val shape = androidx.compose.foundation.shape.RoundedCornerShape(10.dp)
+            Box(
+                modifier = Modifier
+                    .size(if (selected) 56.dp else 46.dp)
+                    .clip(shape)
+                    .background(ElementTheme.colors.bgSubtleSecondary)
+                    .then(
+                        if (selected) Modifier.border(2.dp, ElementTheme.colors.iconAccentPrimary, shape) else Modifier
+                    )
+                    .clickable { onSelect(index) },
+                contentAlignment = Alignment.Center,
+            ) {
+                val mime = data.mediaInfo.mimeType
+                if (mime.isMimeTypeVideo() || mime.startsWith("image/")) {
+                    AsyncImage(
+                        modifier = Modifier.fillMaxSize(),
+                        model = MediaRequestData(
+                            source = data.thumbnailSource ?: data.mediaSource,
+                            kind = MediaRequestData.Kind.File(data.mediaInfo.filename, data.mediaInfo.mimeType),
+                        ),
+                        contentScale = ContentScale.Crop,
+                        contentDescription = null,
+                    )
+                }
+            }
         }
     }
 }

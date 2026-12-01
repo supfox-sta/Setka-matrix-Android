@@ -8,6 +8,7 @@ data class ProfileCustomizationState(
     val badgeEmojiMxcUrl: String?,
     val statusEmojiMxcUrl: String?,
     val profileBackgroundUrl: String?,
+    val profileBackgroundIsVideo: Boolean = false,
     val isSetkaPlusActive: Boolean,
     val badgeEmojiPacks: ImmutableList<SetkaEmojiPack>,
     val saveButtonEnabled: Boolean,

@@ -13,7 +13,7 @@ data class SetkaCustomization(
     val accentColorHex: String? = null,
     val uiScale: Float = 1.0f,
     val messageScale: Float = 1.0f,
-    val bubbleRadiusDp: Int = 12,
+    val bubbleRadiusDp: Int = 18,
     val bubbleWidthPercent: Int = 78,
     val timelineOverlayOpacityPercent: Int = 22,
     val composerBackgroundOpacityPercent: Int = 92,
@@ -31,6 +31,7 @@ data class SetkaCustomization(
     val homeBackgroundColorHex: String? = null,
     val homeBackgroundImageUri: String? = null,
     val enableChatAnimations: Boolean = true,
+    val fastReactionEmoji: String = "❤️",
     val enableBlurEffects: Boolean = true,
     val initialTimelineItemCount: Int = 5,
 )

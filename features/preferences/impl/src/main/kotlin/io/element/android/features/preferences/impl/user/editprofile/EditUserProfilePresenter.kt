@@ -37,6 +37,7 @@ import io.element.android.libraries.core.extensions.runCatchingExceptions
 import io.element.android.libraries.core.mimetype.MimeTypes
 import io.element.android.libraries.di.annotations.SessionCoroutineScope
 import io.element.android.libraries.matrix.api.MatrixClient
+import io.element.android.libraries.matrix.api.media.toFile
 import io.element.android.libraries.matrix.api.user.MatrixUser
 import io.element.android.libraries.matrix.ui.media.AvatarAction
 import io.element.android.libraries.mediapickers.api.PickerProvider
@@ -47,6 +48,7 @@ import io.element.android.libraries.permissions.api.PermissionsPresenter
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import timber.log.Timber
 
@@ -88,7 +90,31 @@ class EditUserProfilePresenter(
         var loadedSetkaBio by remember { mutableStateOf<String?>(null) }
         var profileColorHex by rememberSaveable { mutableStateOf("") }
         var profileBackgroundUrl by rememberSaveable { mutableStateOf<String?>(null) }
+        var profileBackgroundStatus by remember { mutableStateOf<String?>(null) }
         var loadedSetkaProfile by remember { mutableStateOf<JSONObject?>(null) }
+        var profileBackgroundVideoPath by remember { mutableStateOf<String?>(null) }
+        LaunchedEffect(profileBackgroundUrl, loadedSetkaProfile) {
+            val url = profileBackgroundUrl
+            val isVideo = loadedSetkaProfile?.optBoolean("background_is_video", false) == true
+            if (url == null || !url.startsWith("mxc://") || !isVideo) {
+                profileBackgroundVideoPath = null
+                return@LaunchedEffect
+            }
+            profileBackgroundVideoPath = withContext(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching {
+                    val target = java.io.File(System.getProperty("java.io.tmpdir"), "setka_edit_bg_${url.hashCode()}.mp4")
+                    if (!target.exists() || target.length() == 0L) {
+                        val file = matrixClient.matrixMediaLoader.downloadMediaFile(
+                            source = io.element.android.libraries.matrix.api.media.MediaSource(url),
+                            mimeType = "video/mp4",
+                            filename = "background.mp4",
+                        ).getOrThrow()
+                        file.toFile().copyTo(target, overwrite = true)
+                    }
+                    target.absolutePath
+                }.getOrNull()
+            }
+        }
 
         val setkaProfile by produceState<JSONObject?>(initialValue = null, matrixUser.userId) {
             value = runCatching {
@@ -247,7 +273,41 @@ class EditUserProfilePresenter(
                         backgroundImagePicker.launch()
                     }
                 }
-                EditUserProfileEvent.RemoveProfileBackground -> profileBackgroundUrl = null
+                EditUserProfileEvent.RemoveProfileBackground -> {
+                    profileBackgroundUrl = null
+                    profileBackgroundStatus = null
+                }
+                is EditUserProfileEvent.SetAvatarUri -> {
+                    temporaryUriDeleter.delete(userAvatarUri?.toUri())
+                    userAvatarUri = event.uri
+                }
+                is EditUserProfileEvent.SetBackgroundUri -> {
+                    profileBackgroundUrl = event.uri
+                    if (event.uri.substringBefore('?').endsWith(".mp4", ignoreCase = true)) {
+                        // Upload right away so the user sees whether the server really received the video.
+                        val picked = event.uri
+                        profileBackgroundStatus = "⏳ Отправляем видео на сервер…"
+                        localCoroutineScope.launch {
+                            val result = runCatchingExceptions {
+                                val bytes = java.io.File(picked.toUri().path.orEmpty()).readBytes()
+                                matrixClient.uploadMedia("video/mp4", bytes).getOrThrow()
+                            }
+                            result.onSuccess { mxc ->
+                                uploadedVideos[picked] = mxc
+                                if (profileBackgroundUrl == picked) {
+                                    profileBackgroundStatus = "✓ Сервер получил видео. Нажмите «Сохранить»"
+                                }
+                            }.onFailure { error ->
+                                Timber.e(error, "Unable to upload profile background video")
+                                if (profileBackgroundUrl == picked) {
+                                    profileBackgroundStatus = "✗ Сервер не принял видео: ${error.message ?: "ошибка"}"
+                                }
+                            }
+                        }
+                    } else {
+                        profileBackgroundStatus = null
+                    }
+                }
                 EditUserProfileEvent.SignOut -> navigator.startSignOut()
                 EditUserProfileEvent.Exit -> {
                     when (saveAction.value) {
@@ -282,6 +342,10 @@ class EditUserProfilePresenter(
             bio = bio,
             profileColorHex = profileColorHex,
             profileBackgroundUrl = profileBackgroundUrl,
+            profileBackgroundStatus = profileBackgroundStatus,
+            profileBackgroundVideoPath = profileBackgroundVideoPath,
+            profileBackgroundIsVideo = profileBackgroundUrl?.substringBefore('?')?.endsWith(".mp4", ignoreCase = true) == true ||
+                (profileBackgroundUrl?.startsWith("mxc://") == true && loadedSetkaProfile?.optBoolean("background_is_video", false) == true),
             isSetkaPlusActive = isSetkaPlusActive,
             emailAddress = emailAddress,
             hasVerifiedEmail = hasVerifiedEmail,
@@ -293,6 +357,9 @@ class EditUserProfilePresenter(
             eventSink = ::handleEvent,
         )
     }
+
+    /** Videos already uploaded to the media repo while editing: local uri -> mxc. */
+    private val uploadedVideos = java.util.concurrent.ConcurrentHashMap<String, String>()
 
     private fun hasDisplayNameChanged(name: String?, currentUser: MatrixUser) =
         name?.trim() != currentUser.displayName?.trim()
@@ -337,7 +404,9 @@ class EditUserProfilePresenter(
     }
 
     private fun hasBackgroundChanged(loaded: JSONObject?, profileBackgroundUrl: String?): Boolean {
-        if (loaded == null) return false
+        if (loaded == null) {
+            return profileBackgroundUrl?.isNotBlank() == true && !profileBackgroundUrl.startsWith("mxc://")
+        }
         val loadedBackground = loaded.optString("background_mxc", "").takeIf { it.isNotBlank() }
         val normalized = profileBackgroundUrl?.trim().orEmpty()
         return (loadedBackground?.trim() ?: "") != normalized
@@ -347,9 +416,11 @@ class EditUserProfilePresenter(
         loadedSetkaProfile: JSONObject?,
         profileBackgroundUrl: String?,
     ): Result<Unit> {
-        if (loadedSetkaProfile == null) return Result.success(Unit)
         val backgroundMxcUrl = uploadProfileBackgroundIfNeeded(profileBackgroundUrl).getOrThrow()
-        val body = JSONObject().put("background_mxc", backgroundMxcUrl?.trim().orEmpty())
+        val isVideo = profileBackgroundUrl?.substringBefore('?')?.endsWith(".mp4", ignoreCase = true) == true
+        val body = JSONObject()
+            .put("background_mxc", backgroundMxcUrl?.trim().orEmpty())
+            .put("background_is_video", isVideo)
         val encodedUser = Uri.encode(matrixUser.userId.value)
         return matrixClient.executeAuthenticatedRequest(
             method = "PUT",
@@ -361,6 +432,14 @@ class EditUserProfilePresenter(
     private suspend fun uploadProfileBackgroundIfNeeded(profileBackgroundUrl: String?): Result<String?> {
         if (profileBackgroundUrl.isNullOrBlank()) return Result.success(null)
         if (profileBackgroundUrl.startsWith("mxc://")) return Result.success(profileBackgroundUrl)
+        if (profileBackgroundUrl.substringBefore('?').endsWith(".mp4", ignoreCase = true)) {
+            // Video background trimmed in the picker: upload the ready mp4 as is.
+            uploadedVideos[profileBackgroundUrl]?.let { return Result.success(it) }
+            return runCatchingExceptions {
+                val bytes = java.io.File(profileBackgroundUrl.toUri().path.orEmpty()).readBytes()
+                matrixClient.uploadMedia("video/mp4", bytes).getOrThrow()
+            }.onFailure { Timber.e(it, "Unable to upload profile background video") }
+        }
         return runCatchingExceptions {
             val preprocessed = mediaPreProcessor.process(
                 uri = profileBackgroundUrl.toUri(),
@@ -384,7 +463,11 @@ class EditUserProfilePresenter(
 
     private suspend fun updateAvatar(avatarUri: Uri?): Result<Unit> {
         return runCatchingExceptions {
-            if (avatarUri != null) {
+            if (avatarUri != null && avatarUri.scheme == "file") {
+                // Already cropped and compressed by the in-app picker.
+                val bytes = java.io.File(avatarUri.path.orEmpty()).readBytes()
+                matrixClient.uploadAvatar(MimeTypes.Jpeg, bytes).getOrThrow()
+            } else if (avatarUri != null) {
                 val preprocessed = mediaPreProcessor.process(
                     uri = avatarUri,
                     mimeType = MimeTypes.Jpeg,

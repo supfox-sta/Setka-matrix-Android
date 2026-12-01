@@ -49,7 +49,7 @@ android {
     defaultConfig {
         applicationId = BuildTimeConfig.APPLICATION_ID
         targetSdk = Versions.TARGET_SDK
-        versionCode = Versions.VERSION_CODE
+        versionCode = 202603081
         versionName = Versions.VERSION_NAME
 
         // Ref: https://developer.android.com/studio/build/configure-apk-splits.html#configure-abi-split
@@ -366,6 +366,11 @@ licensee {
     allowUrl("https://asm.ow2.io/license.html")
     allowUrl("https://www.gnu.org/licenses/agpl-3.0.txt")
     allowUrl("https://github.com/mhssn95/compose-color-picker/blob/main/LICENSE")
+    // LiveKit (native Setka calls) transitive dependencies: Apache-2.0 / BSD-3-Clause / public domain.
+    allowUrl("https://github.com/twilio/audioswitch/blob/master/LICENSE.txt")
+    allowUrl("https://opensource.org/license/bsd-3-clause/")
+    allowUrl("http://www.gnu.org/licenses/license-list.html#PublicDomain")
+    allowUrl("https://raw.githubusercontent.com/auth0/jwtdecode.android/master/LICENSE")
     ignoreDependencies("com.github.matrix-org", "matrix-analytics-events")
     // Ignore dependency that are not third-party licenses to us.
     ignoreDependencies(groupId = "io.element.android")

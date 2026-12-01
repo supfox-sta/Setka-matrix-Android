@@ -33,6 +33,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import io.element.android.libraries.designsystem.modifiers.pressScale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.isSpecified
@@ -140,6 +141,7 @@ private fun ButtonInternal(
     showProgress: Boolean = false,
     leadingIcon: IconSource? = null,
 ) {
+    val buttonInteractionSource = remember { MutableInteractionSource() }
     val minHeight = size.toMinHeight()
     val hasStartDrawable = showProgress || leadingIcon != null
 
@@ -208,14 +210,14 @@ private fun ButtonInternal(
                 onClick()
             }
         },
-        modifier = modifier.heightIn(min = minHeight),
+        modifier = modifier.heightIn(min = minHeight).pressScale(buttonInteractionSource, 0.96f),
         enabled = enabled,
         shape = shape,
         colors = colors,
         elevation = null,
         border = border,
         contentPadding = contentPadding,
-        interactionSource = remember { MutableInteractionSource() },
+        interactionSource = buttonInteractionSource,
     ) {
         when {
             showProgress -> {

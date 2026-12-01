@@ -13,6 +13,7 @@ sealed interface SpaceFiltersEvent {
     // Only valid in Unselected state
     sealed interface Unselected : SpaceFiltersEvent {
         data object ShowFilters : Unselected
+        data class Pick(val spaceFilter: SpaceServiceFilter) : Unselected
     }
 
     // Only valid in Selecting state
@@ -24,5 +25,6 @@ sealed interface SpaceFiltersEvent {
     // Only valid in Selected state
     sealed interface Selected : SpaceFiltersEvent {
         data object ClearSelection : Selected
+        data class Pick(val spaceFilter: SpaceServiceFilter) : Selected
     }
 }

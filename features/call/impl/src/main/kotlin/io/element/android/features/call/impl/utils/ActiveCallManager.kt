@@ -92,7 +92,7 @@ interface ActiveCallManager {
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)
 class DefaultActiveCallManager(
-    @ApplicationContext context: Context,
+    @ApplicationContext private val context: Context,
     @AppCoroutineScope
     private val coroutineScope: CoroutineScope,
     private val onMissedCallNotificationHandler: OnMissedCallNotificationHandler,
@@ -120,6 +120,7 @@ class DefaultActiveCallManager(
     init {
         observeRingingCall()
         observeCurrentCall()
+        observeCancelledByPolling()
     }
 
     override suspend fun registerIncomingCall(notificationData: CallNotificationData) {
@@ -296,6 +297,17 @@ class DefaultActiveCallManager(
         }.onFailure {
             Timber.e(it, "Failed to publish notification for incoming call")
         }
+        // Setka: app is open -> show the incoming call full screen right away instead of a heads-up only.
+        if (appForegroundStateService.isInForeground.value) {
+            runCatchingExceptions {
+                context.startActivity(
+                    android.content.Intent(context, io.element.android.features.call.impl.ui.IncomingCallActivity::class.java).apply {
+                        putExtra(io.element.android.features.call.impl.ui.IncomingCallActivity.EXTRA_NOTIFICATION_DATA, notificationData)
+                        addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_NO_USER_ACTION)
+                    }
+                )
+            }.onFailure { Timber.e(it, "Failed to open incoming call screen") }
+        }
     }
 
     private fun cancelIncomingCallNotification() {
@@ -385,6 +397,34 @@ class DefaultActiveCallManager(
                     timedOutCallJob?.cancel()
                     incomingCallTimedOut(displayMissedCallNotification = false)
                 }
+            }
+            .launchIn(coroutineScope)
+    }
+
+    /**
+     * Setka: sync can be asleep when the caller cancels before we answer, so the room-info flow never fires.
+     * After a short grace period, poll the room and stop ringing as soon as there is no call any more.
+     */
+    private fun observeCancelledByPolling() {
+        activeCall
+            .filterNotNull()
+            .filter { it.callState is CallState.Ringing && it.callType is CallType.RoomCall }
+            .flatMapLatest { ringing ->
+                val callType = ringing.callType as CallType.RoomCall
+                kotlinx.coroutines.flow.flow {
+                    kotlinx.coroutines.delay(8_000)
+                    while (activeCall.value?.callState is CallState.Ringing) {
+                        val room = matrixClientProvider.getOrRestore(callType.sessionId).getOrNull()?.getRoom(callType.roomId)
+                        val hasCall = runCatching { room?.info()?.hasRoomCall }.getOrNull()
+                        if (hasCall != null) emit(hasCall)
+                        kotlinx.coroutines.delay(3_000)
+                    }
+                }
+            }
+            .filter { hasCall -> !hasCall }
+            .onEach {
+                timedOutCallJob?.cancel()
+                incomingCallTimedOut(displayMissedCallNotification = true)
             }
             .launchIn(coroutineScope)
     }

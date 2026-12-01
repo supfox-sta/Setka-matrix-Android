@@ -220,24 +220,8 @@ fun UserProfileHeaderSection(
             }
         }
 
-        if (!bio.isNullOrBlank()) {
-            Surface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                shape = RoundedCornerShape(18.dp),
-                color = ElementTheme.colors.bgSubtleSecondary,
-            ) {
-                Text(
-                    text = bio,
-                    modifier = Modifier.padding(14.dp),
-                    style = ElementTheme.typography.fontBodyMdRegular,
-                    color = ElementTheme.colors.textPrimary,
-                )
-            }
-        } else {
-            Spacer(modifier = Modifier.height(12.dp))
-        }
+        // The bio lives in the info card below (Telegram-like).
+        Spacer(modifier = Modifier.height(12.dp))
 
         when (verificationState) {
             UserProfileVerificationState.UNKNOWN,

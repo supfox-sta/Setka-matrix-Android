@@ -88,4 +88,15 @@
     <item quantity="many">"%1$s набирают сообщения"</item>
   </plurals>
   <string name="screen_room_typing_two_members">"%1$s и %2$s"</string>
+  <string name="screen_room_legacy_gallery_picker_empty">"На устройстве не найдено фото и видео."</string>
+  <string name="screen_room_legacy_gallery_picker_filter_all">"Все"</string>
+  <string name="screen_room_legacy_gallery_picker_filter_photos">"Фото"</string>
+  <string name="screen_room_legacy_gallery_picker_filter_videos">"Видео"</string>
+  <string name="screen_room_legacy_gallery_picker_permission_action">"Разрешить доступ"</string>
+  <string name="screen_room_legacy_gallery_picker_permission_message">"Разрешите доступ к памяти, чтобы выбирать фото и видео с устройства."</string>
+  <string name="screen_room_legacy_gallery_picker_continue_hint">"Выбранные файлы откроются во встроенном предпросмотре."</string>
+  <string name="screen_room_legacy_gallery_picker_one_selected">"Выбран 1 файл"</string>
+  <string name="screen_room_legacy_gallery_picker_selected_count">"Выбрано файлов: %1$d"</string>
+  <string name="screen_room_legacy_gallery_picker_title">"Медиа"</string>
+  <string name="screen_room_legacy_gallery_picker_video_badge">"Видео"</string>
 </resources>

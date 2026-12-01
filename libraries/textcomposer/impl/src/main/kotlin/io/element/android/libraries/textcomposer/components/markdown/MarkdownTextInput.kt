@@ -78,6 +78,8 @@ fun MarkdownTextInput(
     }
 
     val mentionSpanUpdater = LocalMentionSpanUpdater.current
+    val emojiRenderer = LocalComposerEmoji.current
+    val emojiRendererState = androidx.compose.runtime.rememberUpdatedState(emojiRenderer)
 
     AndroidView(
         modifier = Modifier
@@ -108,6 +110,7 @@ fun MarkdownTextInput(
 
                     state.currentSuggestion = editable?.checkSuggestionNeeded()
                     onReceiveSuggestion(state.currentSuggestion)
+                    editable?.applyComposerEmoji(emojiRendererState.value, this)
                 }
                 onSelectionChangeListener = { selStart, selEnd ->
                     state.selection = selStart..selEnd
@@ -132,6 +135,7 @@ fun MarkdownTextInput(
                 editText.updateEditableText(text)
                 state.text.update(editText.editableText, false)
             }
+            editText.editableText.applyComposerEmoji(emojiRenderer, editText)
             val newSelectionStart = state.selection.first
             val newSelectionEnd = state.selection.last
             val currentTextRange = 0..editText.editableText.length

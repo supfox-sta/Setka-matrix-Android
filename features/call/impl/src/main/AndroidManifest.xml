@@ -30,6 +30,12 @@
 
     <application>
         <activity
+            android:name=".nativecall.SetkaCallActivity"
+            android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|keyboardHidden|keyboard|navigation|uiMode"
+            android:exported="false"
+            android:launchMode="singleTask" />
+
+        <activity
             android:name=".ui.ElementCallActivity"
             android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|keyboardHidden|keyboard|navigation|uiMode"
             android:exported="true"
@@ -77,6 +83,11 @@
             android:excludeFromRecents="true"
             android:exported="false"
             android:launchMode="singleTask" />
+
+        <service
+            android:name=".nativecall.SetkaCallService"
+            android:exported="false"
+            android:foregroundServiceType="microphone" />
 
         <service
             android:name=".services.CallForegroundService"

@@ -10,6 +10,7 @@ package io.element.android.features.messages.impl.timeline.components
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
@@ -66,6 +67,43 @@ fun TimelineEventTimestampView(
             style = ElementTheme.typography.fontBodyXsRegular,
             color = tint,
         )
+        if (event.isMine && !hasError && !isMessageRedacted) {
+            val readIds = LocalSetkaReadEventIds.current
+            val isRead = event.readReceiptState.receipts.isNotEmpty() || (event.eventId != null && event.eventId in readIds)
+            val sending = event.localSendState is LocalEventSendState.Sending
+            Spacer(modifier = Modifier.width(3.dp))
+            Box(modifier = Modifier.size(width = 18.dp, height = 14.dp)) {
+                when {
+                    sending -> Icon(
+                        imageVector = CompoundIcons.Time(),
+                        contentDescription = stringResource(id = CommonStrings.common_sending),
+                        tint = tint,
+                        modifier = Modifier.size(12.dp).align(Alignment.Center),
+                    )
+                    isRead -> {
+                        val readTint = ElementTheme.colors.textPrimary
+                        Icon(
+                            imageVector = CompoundIcons.Check(),
+                            contentDescription = stringResource(id = CommonStrings.common_sent),
+                            tint = readTint,
+                            modifier = Modifier.size(14.dp).align(Alignment.CenterStart),
+                        )
+                        Icon(
+                            imageVector = CompoundIcons.Check(),
+                            contentDescription = null,
+                            tint = readTint,
+                            modifier = Modifier.size(14.dp).align(Alignment.CenterEnd),
+                        )
+                    }
+                    else -> Icon(
+                        imageVector = CompoundIcons.Check(),
+                        contentDescription = stringResource(id = CommonStrings.common_sent),
+                        tint = tint,
+                        modifier = Modifier.size(14.dp).align(Alignment.Center),
+                    )
+                }
+            }
+        }
         if (hasError) {
             val isVerifiedUserSendFailure = event.localSendState is LocalEventSendState.Failed.VerifiedUser
             Spacer(modifier = Modifier.width(2.dp))

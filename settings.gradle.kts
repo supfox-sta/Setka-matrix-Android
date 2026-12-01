@@ -21,6 +21,8 @@ dependencyResolutionManagement {
             url = uri("https://www.jitpack.io")
             content {
                 includeModule("com.github.matrix-org", "matrix-analytics-events")
+                // LiveKit Android dependency (audio routing), hosted on JitPack.
+                includeModule("com.github.davidliu", "audioswitch")
             }
         }
         google()

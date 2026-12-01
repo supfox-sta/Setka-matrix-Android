@@ -29,4 +29,9 @@ data class EditUserProfileState(
     val saveAction: AsyncAction<Unit>,
     val cameraPermissionState: PermissionsState,
     val eventSink: (EditUserProfileEvent) -> Unit,
+    val profileBackgroundIsVideo: Boolean = false,
+    /** Server-side status of a just-picked video background (uploading / received / error). */
+    val profileBackgroundStatus: String? = null,
+    /** Local file with the downloaded video background (when the saved background is a video). */
+    val profileBackgroundVideoPath: String? = null,
 )

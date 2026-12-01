@@ -82,20 +82,8 @@ internal fun AudioCallMenuItem(
             }
         }
         is RoomCallState.OnGoing -> {
-            if (!roomCallState.isUserLocallyInTheCall) {
-                IconButton(
-                    modifier = modifier,
-                    onClick = onJoinAudioCallClick,
-                    enabled = roomCallState.canJoinCall,
-                ) {
-                    Icon(
-                        imageVector = CompoundIcons.VoiceCallSolid(),
-                        contentDescription = stringResource(CommonStrings.action_audio_call),
-                    )
-                }
-            } else {
-                Box(modifier)
-            }
+            // A call is running: the header shows only the single "Join" button.
+            Box(modifier)
         }
     }
 }

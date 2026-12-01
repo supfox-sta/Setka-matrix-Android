@@ -183,6 +183,7 @@ class ProfileCustomizationPresenter(
             badgeEmojiMxcUrl = badgeEmojiMxcUrl,
             statusEmojiMxcUrl = statusEmojiMxcUrl,
             profileBackgroundUrl = profileBackgroundUrl,
+            profileBackgroundIsVideo = profileBackgroundUrl != null && loadedSetkaProfile?.optBoolean("background_is_video", false) == true,
             isSetkaPlusActive = isSetkaPlusActive,
             badgeEmojiPacks = badgeEmojiPacks,
             saveButtonEnabled = canSave && saveAction.value !is AsyncAction.Loading,

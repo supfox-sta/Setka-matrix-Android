@@ -17,15 +17,24 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.material3.MaterialTheme
@@ -122,7 +131,10 @@ import io.element.android.libraries.designsystem.text.toAnnotatedString
 import io.element.android.libraries.designsystem.text.toDp
 import io.element.android.libraries.designsystem.theme.components.BottomSheetDragHandle
 import io.element.android.libraries.designsystem.theme.components.Scaffold
+import io.element.android.libraries.designsystem.theme.components.Icon
+import io.element.android.libraries.designsystem.theme.components.IconButton
 import io.element.android.libraries.designsystem.theme.components.Text
+import io.element.android.compound.tokens.generated.CompoundIcons
 import io.element.android.libraries.designsystem.theme.LocalSetkaCustomization
 import io.element.android.libraries.designsystem.theme.parseSetkaColorOrNull
 import io.element.android.libraries.designsystem.utils.HideKeyboardWhenDisposed
@@ -167,6 +179,10 @@ fun MessagesView(
     forceJumpToBottomVisibility: Boolean = false,
     knockRequestsBannerView: @Composable () -> Unit,
 ) {
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        io.element.android.libraries.designsystem.SetkaChatPresence.enter()
+        onDispose { io.element.android.libraries.designsystem.SetkaChatPresence.leave() }
+    }
     OnLifecycleEvent { _, event ->
         state.voiceMessageComposerState.eventSink(VoiceMessageComposerEvent.LifecycleEvent(event))
         state.videoNoteComposerState.eventSink(VideoNoteComposerEvent.LifecycleEvent(event))
@@ -195,7 +211,7 @@ fun MessagesView(
             val mxcUrl = (stickerContent.preferredMediaSource?.url ?: stickerContent.mediaSource.url)
                 .takeIf { !it.isNullOrBlank() }
             if (mxcUrl != null) {
-                state.composerState.eventSink(MessageComposerEvent.PreviewSetkaStickerPack(mxcUrl))
+                state.composerState.eventSink(MessageComposerEvent.PreviewSetkaStickerPack(mxcUrl, event.senderId.value))
                 localView.hideKeyboard()
                 return
             }
@@ -297,7 +313,8 @@ fun MessagesView(
             )
         } else {
             AsyncImage(
-                model = if (useLightWallpaper) LIGHT_WALLPAPER_URL else DARK_WALLPAPER_URL,
+                // Setka: branded local wallpaper (logo pattern), no web download.
+                model = if (useLightWallpaper) R.drawable.light_bg else R.drawable.dark_bg,
                 contentDescription = null,
                 modifier = Modifier
                     .fillMaxSize()
@@ -311,7 +328,10 @@ fun MessagesView(
                 ),
             )
         }
+        val messageSelection = remember { io.element.android.features.messages.impl.timeline.components.SetkaMessageSelection() }
+        androidx.activity.compose.BackHandler(enabled = messageSelection.active) { messageSelection.clear() }
         CompositionLocalProvider(
+            io.element.android.features.messages.impl.timeline.components.LocalSetkaMessageSelection provides messageSelection,
             LocalSetkaSharedPackImporter provides { token ->
                 state.composerState.eventSink(MessageComposerEvent.PreviewSetkaSharedPack(token))
             }
@@ -338,7 +358,7 @@ fun MessagesView(
                         )
                     } else {
                         MessagesViewTopBar(
-                            roomName = state.roomName,
+                            roomName = io.element.android.libraries.matrix.api.setka.SetkaContactNames.forRoom(state.roomId.value) ?: state.roomName,
                             roomAvatar = state.roomAvatar,
                             isTombstoned = state.isTombstoned,
                             heroes = state.heroes,
@@ -422,13 +442,42 @@ fun MessagesView(
             )
             },
             bottomSheetContent = {
-                MessagesViewComposerBottomSheetContents(
-                    state = state,
-                    onLinkClick = { url, customTab -> onLinkClick(url, customTab) },
-                    onRoomSuccessorClick = { roomId ->
-                        state.timelineState.eventSink(TimelineEvent.NavigateToPredecessorOrSuccessorRoom(roomId = roomId))
+                androidx.compose.animation.AnimatedContent(
+                    targetState = messageSelection.active,
+                    transitionSpec = {
+                        (androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(180)) +
+                            androidx.compose.animation.slideInVertically(androidx.compose.animation.core.tween(220)) { it / 3 })
+                            .togetherWith(androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(120)))
                     },
-                )
+                    label = "composerOrSelection",
+                ) { selecting ->
+                    if (selecting) {
+                        SetkaSelectionBar(
+                            count = messageSelection.selected.size,
+                            onCancel = { messageSelection.clear() },
+                            onDelete = {
+                                val events = messageSelection.selected.toList()
+                                messageSelection.clear()
+                                events.forEach { onActionSelected(TimelineItemAction.Redact, it) }
+                            },
+                            onForward = {
+                                val ids = messageSelection.selected.mapNotNull { it.eventId }
+                                val first = messageSelection.selected.firstOrNull { it.eventId == ids.firstOrNull() }
+                                io.element.android.features.forward.api.SetkaForwardQueue.set(ids)
+                                messageSelection.clear()
+                                if (first != null) onActionSelected(TimelineItemAction.Forward, first)
+                            },
+                        )
+                    } else {
+                        MessagesViewComposerBottomSheetContents(
+                            state = state,
+                            onLinkClick = { url, customTab -> onLinkClick(url, customTab) },
+                            onRoomSuccessorClick = { roomId ->
+                                state.timelineState.eventSink(TimelineEvent.NavigateToPredecessorOrSuccessorRoom(roomId = roomId))
+                            },
+                        )
+                    }
+                }
             },
             sheetDragHandle = @Composable { toggleAction ->
                 if (state.composerState.showTextFormatting) {
@@ -557,6 +606,26 @@ fun MessagesView(
             onDeleteSticker = { packId, stickerId ->
                 state.composerState.eventSink(MessageComposerEvent.DeleteSetkaSticker(packId, stickerId))
             },
+            onSetEmoji = { packId, stickerId, emoji ->
+                state.composerState.eventSink(MessageComposerEvent.SetSetkaStickerEmoji(packId, stickerId, emoji))
+            },
+        )
+    }
+
+    androidx.compose.runtime.SideEffect {
+        io.element.android.features.messages.impl.messagecomposer.setka.SetkaStickerPacksCache.packs =
+            state.composerState.setkaState.stickerPacksOnly
+    }
+
+    state.composerState.setkaState.stickerCropUri?.let { cropUri ->
+        // Same full editor as for photos, locked to a square frame that shows what the sticker will contain.
+        io.element.android.features.messages.impl.messagecomposer.legacygallery.SetkaPhotoEditor(
+            source = cropUri,
+            onDismiss = { state.composerState.eventSink(MessageComposerEvent.ConfirmSetkaStickerCrop(null)) },
+            onDone = { result -> state.composerState.eventSink(MessageComposerEvent.ConfirmSetkaStickerCrop(result)) },
+            stickerPacks = state.composerState.setkaState.stickerPacks,
+            initialTool = 3,
+            squareOnly = true,
         )
     }
 
@@ -593,10 +662,41 @@ fun MessagesView(
     )
 
     legacyGalleryPickerState?.let { pickerState ->
-        LegacyGalleryPickerView(
-            state = pickerState,
-            modifier = Modifier.fillMaxSize(),
-        )
+        // Telegram-like attach sheet: slides up over a dimmed chat.
+        val sheetVisible = remember {
+            androidx.compose.animation.core.MutableTransitionState(false).apply { targetState = true }
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = 0.45f))
+                .clickable(
+                    interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                    indication = null,
+                    onClick = { pickerState.eventSink(io.element.android.features.messages.impl.messagecomposer.legacygallery.LegacyGalleryPickerEvent.Dismiss) },
+                ),
+            contentAlignment = Alignment.BottomCenter,
+        ) {
+            androidx.compose.animation.AnimatedVisibility(
+                visibleState = sheetVisible,
+                enter = androidx.compose.animation.slideInVertically(
+                    animationSpec = androidx.compose.animation.core.tween(260),
+                ) { it },
+            ) {
+                LegacyGalleryPickerView(
+                    state = pickerState,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .fillMaxHeight(0.88f)
+                        .clip(androidx.compose.foundation.shape.RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp))
+                        .clickable(
+                            interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                            indication = null,
+                            onClick = {},
+                        ),
+                )
+            }
+        }
     }
 }
 
@@ -719,6 +819,52 @@ private fun MessagesViewContent(
                 knockRequestsBannerView()
             }
             }
+            val ongoingCall = state.roomCallState as? io.element.android.features.roomcall.api.RoomCallState.OnGoing
+            val callBannerText = when {
+                ongoingCall == null -> null
+                ongoingCall.isUserLocallyInTheCall -> "Вернуться в звонок"
+                ongoingCall.canJoinCall -> "Идёт звонок · Присоединиться"
+                else -> null
+            }
+            var lastCallBannerText by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
+            if (callBannerText != null) lastCallBannerText = callBannerText
+            // Slides down from the top like the "No network" bar.
+            androidx.compose.animation.AnimatedVisibility(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .statusBarsPadding()
+                    .padding(top = 64.dp),
+                visible = callBannerText != null,
+                enter = androidx.compose.animation.slideInVertically(
+                    animationSpec = androidx.compose.animation.core.spring(stiffness = androidx.compose.animation.core.Spring.StiffnessMediumLow),
+                ) { -it } + androidx.compose.animation.fadeIn(),
+                exit = androidx.compose.animation.slideOutVertically { -it } + androidx.compose.animation.fadeOut(),
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp)
+                        .clip(androidx.compose.foundation.shape.RoundedCornerShape(14.dp))
+                        .background(Color(0xFF2EAD5A))
+                        .clickable(onClick = onJoinCallClick)
+                        .padding(vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center,
+                ) {
+                    Icon(
+                        imageVector = CompoundIcons.VoiceCallSolid(),
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = lastCallBannerText,
+                        color = Color.White,
+                        style = ElementTheme.typography.fontBodyMdMedium,
+                    )
+                }
+            }
         }
     }
 }
@@ -762,22 +908,48 @@ private fun MessagesViewComposerBottomSheetContents(
                     DisabledComposerView(modifier = Modifier.fillMaxWidth())
                 } else {
                     Column(modifier = Modifier.fillMaxWidth()) {
-                        MessageComposerView(
-                            state = state.composerState,
-                            voiceMessageState = state.voiceMessageComposerState,
-                            videoNoteState = state.videoNoteComposerState,
-                            modifier = Modifier.fillMaxWidth(),
+                        val composerEmojiRenderer = io.element.android.features.messages.impl.messagecomposer.setka.rememberComposerEmojiRenderer(
+                            state.composerState.setkaState.emojiPacksOnly
+                        )
+                        androidx.compose.runtime.CompositionLocalProvider(
+                            io.element.android.libraries.textcomposer.components.markdown.LocalComposerEmoji provides composerEmojiRenderer
+                        ) {
+                            MessageComposerView(
+                                state = state.composerState,
+                                voiceMessageState = state.voiceMessageComposerState,
+                                videoNoteState = state.videoNoteComposerState,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                        var pickerSearchFocused by remember { mutableStateOf(false) }
+                        SetkaPickerKeyboardSync(
+                            pickerVisible = state.composerState.setkaState.isStickerPickerVisible,
+                            searchFocused = pickerSearchFocused,
+                            onHidePicker = { state.composerState.eventSink(MessageComposerEvent.HideSetkaStickerPicker) },
                         )
                         AnimatedVisibility(
                             visible = state.composerState.setkaState.isStickerPickerVisible,
-                            enter = expandVertically(),
-                            exit = shrinkVertically(),
+                            enter = expandVertically(
+                                animationSpec = androidx.compose.animation.core.tween(260, easing = androidx.compose.animation.core.FastOutSlowInEasing),
+                                expandFrom = androidx.compose.ui.Alignment.Top,
+                            ) + androidx.compose.animation.slideInVertically(
+                                animationSpec = androidx.compose.animation.core.tween(260, easing = androidx.compose.animation.core.FastOutSlowInEasing),
+                                initialOffsetY = { it },
+                            ),
+                            exit = shrinkVertically(
+                                animationSpec = androidx.compose.animation.core.tween(220, easing = androidx.compose.animation.core.FastOutSlowInEasing),
+                                shrinkTowards = androidx.compose.ui.Alignment.Top,
+                            ) + androidx.compose.animation.slideOutVertically(
+                                animationSpec = androidx.compose.animation.core.tween(220, easing = androidx.compose.animation.core.FastOutSlowInEasing),
+                                targetOffsetY = { it },
+                            ),
                         ) {
                             SetkaInlinePickerPanel(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .heightIn(min = 292.dp, max = 340.dp),
                                 state = state.composerState.setkaState,
+                                onSearchFocusChanged = { pickerSearchFocused = it },
                                 onDismiss = { state.composerState.eventSink(MessageComposerEvent.HideSetkaStickerPicker) },
                                 onSendSticker = { sticker ->
                                     state.composerState.eventSink(MessageComposerEvent.SendSetkaSticker(sticker))
@@ -813,6 +985,47 @@ private fun MessagesViewComposerBottomSheetContents(
             Column(modifier = Modifier.fillMaxWidth()) {
                 CantSendMessageBanner()
             }
+        }
+    }
+}
+
+@Composable
+private fun SetkaSelectionBar(
+    count: Int,
+    onCancel: () -> Unit,
+    onDelete: () -> Unit,
+    onForward: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .padding(horizontal = 8.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        IconButton(onClick = onCancel) {
+            Icon(imageVector = CompoundIcons.Close(), contentDescription = stringResource(CommonStrings.action_cancel))
+        }
+        Text(
+            text = count.toString(),
+            style = ElementTheme.typography.fontBodyLgMedium,
+            modifier = Modifier.padding(horizontal = 4.dp),
+        )
+        androidx.compose.foundation.layout.Spacer(modifier = Modifier.weight(1f))
+        androidx.compose.material3.TextButton(onClick = onDelete) {
+            Icon(imageVector = CompoundIcons.Delete(), contentDescription = null, tint = ElementTheme.colors.textCriticalPrimary)
+            Text(
+                text = stringResource(CommonStrings.action_remove),
+                color = ElementTheme.colors.textCriticalPrimary,
+                modifier = Modifier.padding(start = 6.dp),
+            )
+        }
+        androidx.compose.material3.TextButton(onClick = onForward) {
+            Icon(imageVector = CompoundIcons.Forward(), contentDescription = null)
+            Text(
+                text = stringResource(CommonStrings.action_forward),
+                modifier = Modifier.padding(start = 6.dp),
+            )
         }
     }
 }
@@ -923,4 +1136,25 @@ internal fun MessagesViewA11yPreview() = ElementPreview {
         forceJumpToBottomVisibility = true,
         knockRequestsBannerView = {},
     )
+}
+
+/** Picker and keyboard are mutually exclusive: opening the picker hides the keyboard, showing the keyboard closes the picker. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun SetkaPickerKeyboardSync(
+    pickerVisible: Boolean,
+    searchFocused: Boolean,
+    onHidePicker: () -> Unit,
+) {
+    val imeVisible = androidx.compose.foundation.layout.WindowInsets.isImeVisible
+    val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+    val currentHide by androidx.compose.runtime.rememberUpdatedState(onHidePicker)
+    val currentPickerVisible by androidx.compose.runtime.rememberUpdatedState(pickerVisible)
+    val currentSearchFocused by androidx.compose.runtime.rememberUpdatedState(searchFocused)
+    LaunchedEffect(imeVisible) {
+        if (imeVisible && currentPickerVisible && !currentSearchFocused) currentHide()
+    }
+    LaunchedEffect(pickerVisible) {
+        if (pickerVisible && !currentSearchFocused) keyboard?.hide()
+    }
 }

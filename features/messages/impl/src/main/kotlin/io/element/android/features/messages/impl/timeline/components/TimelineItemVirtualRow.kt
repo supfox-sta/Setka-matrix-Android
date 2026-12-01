@@ -65,9 +65,8 @@ fun TimelineItemVirtualRow(
                 Spacer(modifier = Modifier)
             }
             is TimelineItemTypingNotificationModel -> {
-                TypingNotificationView(
-                    state = timelineRoomInfo.typingNotificationState,
-                )
+                // "Typing…" is shown in the chat header now.
+                Spacer(modifier = Modifier)
             }
         }
     }

@@ -54,7 +54,7 @@ class DefaultNotificationResolverQueue(
     private val buildVersionSdkIntProvider: BuildVersionSdkIntProvider,
 ) : NotificationResolverQueue {
     companion object {
-        private const val BATCH_WINDOW_MS = 250L
+        private const val BATCH_WINDOW_MS = 60L
     }
 
     private val requestQueue = Channel<NotificationEventRequest>(capacity = 100)

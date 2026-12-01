@@ -94,8 +94,11 @@ class AttachmentsPreviewPresenter(
 
         var preprocessMediaJob by remember { mutableStateOf<Job?>(null) }
 
+        // Setka: the photo editor can replace the picked image before sending.
+        var currentAttachment by remember { mutableStateOf(attachment) }
+        val attachment = currentAttachment
         val mediaAttachment = attachment as Attachment.Media
-        val mediaOptimizationSelectorPresenter = remember {
+        val mediaOptimizationSelectorPresenter = remember(mediaAttachment.localMedia.uri) {
             mediaOptimizationSelectorPresenterFactory.create(mediaAttachment.localMedia)
         }
         val mediaOptimizationSelectorState by rememberUpdatedState(mediaOptimizationSelectorPresenter.present())
@@ -104,7 +107,7 @@ class AttachmentsPreviewPresenter(
 
         var displayFileTooLargeError by remember { mutableStateOf(false) }
 
-        LaunchedEffect(mediaOptimizationSelectorState.displayMediaSelectorViews) {
+        LaunchedEffect(mediaOptimizationSelectorState.displayMediaSelectorViews, mediaAttachment.localMedia.uri) {
             // If the media optimization selector is not displayed, we can pre-process the media
             // to prepare it for sending. This is done to avoid blocking the UI thread when the
             // user clicks on the send button.
@@ -189,6 +192,17 @@ class AttachmentsPreviewPresenter(
                             // Clean up the pre-processed media after it's been sent
                             mediaSender.cleanUp()
                         }
+                    }
+                }
+                is AttachmentsPreviewEvent.ReplaceImage -> {
+                    val media = (currentAttachment as? Attachment.Media)?.localMedia
+                    if (media != null) {
+                        preprocessMediaJob?.cancel()
+                        mediaSender.cleanUp()
+                        sendActionState.value = SendActionState.Idle
+                        currentAttachment = Attachment.Media(
+                            media.copy(uri = event.uri, info = media.info.copy(mimeType = "image/jpeg", fileSize = null)),
+                        )
                     }
                 }
                 AttachmentsPreviewEvent.CancelAndDismiss -> {

@@ -23,13 +23,24 @@ class SetkaLoginRecoverySync(
     private val setkaServerRecoveryService: SetkaServerRecoveryService,
     private val pendingRecoveryKeyStore: SetkaPendingRecoveryKeyStore,
     private val setkaAnalyticsService: SetkaAnalyticsService,
+    @io.element.android.libraries.di.annotations.ApplicationContext private val context: android.content.Context,
 ) {
+    private val prefs get() = context.getSharedPreferences("setka_login_prefs", android.content.Context.MODE_PRIVATE)
+
+    /** True once this session has passed Setka login verification on this device. */
+    fun wasVerified(sessionId: String): Boolean = prefs.getBoolean("verified_$sessionId", false)
+
+    fun markVerified(sessionId: String) {
+        prefs.edit().putBoolean("verified_$sessionId", true).apply()
+    }
+
     private var publishFreshKeyAfterLogin = false
 
     suspend fun trySilentLogin(existingStatus: SetkaLoginVerificationStatus? = null): Boolean {
         existingStatus ?: setkaLoginVerificationService.getStatus().getOrElse { error ->
+            // Connection problems must never kick the user to "confirm login": only a definite answer does.
             Timber.w(error, "Failed to load Setka login verification status")
-            return false
+            return true
         }
         return when (setkaServerRecoveryService.evaluateLoginRecovery()) {
             SetkaLoginRecoveryEvaluation.ProceedWithoutFreshKey -> {

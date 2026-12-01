@@ -65,6 +65,21 @@ class PreferencesRootPresenter(
             // Force a refresh of the profile
             matrixClient.getUserProfile()
         }
+        var myBackgroundMxc by remember { mutableStateOf<String?>(null) }
+        LaunchedEffect(Unit) {
+            // Setka: the account's profile backdrop image.
+            myBackgroundMxc = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching {
+                    val encoded = android.net.Uri.encode(matrixClient.sessionId.value)
+                    org.json.JSONObject(
+                        matrixClient.executeAuthenticatedRequest(
+                            method = "GET",
+                            path = "/_matrix/client/v3/user/$encoded/setka_profile",
+                        ).getOrThrow().decodeToString()
+                    ).optString("background_mxc", "").takeIf { it.isNotBlank() }
+                }.getOrNull()
+            }
+        }
 
         val isMultiAccountEnabled by remember {
             featureFlagService.isFeatureEnabledFlow(FeatureFlags.MultiAccount)
@@ -139,6 +154,7 @@ class PreferencesRootPresenter(
 
         return PreferencesRootState(
             myUser = matrixUser.value,
+            myBackgroundMxc = myBackgroundMxc,
             version = remember { versionFormatter.get() },
             deviceId = matrixClient.deviceId,
             isMultiAccountEnabled = isMultiAccountEnabled,

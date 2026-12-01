@@ -47,6 +47,8 @@ import io.element.android.libraries.matrix.api.user.MatrixUser
 import io.element.android.libraries.ui.strings.CommonStrings
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
@@ -118,7 +120,7 @@ class UserProfilePresenter(
         val userProfile by produceState<MatrixUser?>(null) {
             value = client.getProfile(userId).getOrNull()
         }
-        val setkaProfile by produceState<JSONObject?>(null, userId, isCurrentUser) {
+        val setkaProfile by produceState<JSONObject?>(setkaProfileCache[userId.value], userId, isCurrentUser) {
             val encoded = Uri.encode(userId.value)
             val candidatePaths = if (isCurrentUser) {
                 listOf(
@@ -140,15 +142,32 @@ class UserProfilePresenter(
                     "/_matrix/client/r0/profile/${userId.value}/setka_profile",
                 )
             }
-            val payloads = candidatePaths.mapNotNull { path ->
-                client.executeAuthenticatedRequest(
-                    method = "GET",
-                    path = path,
-                ).getOrNull()
-                    ?.decodeToString()
-                    ?.let(::parseSetkaProfileResponse)
+            // All candidate endpoints are queried in parallel and the first useful answer wins (no waiting for the slowest one).
+            val best = kotlinx.coroutines.coroutineScope {
+                val results = kotlinx.coroutines.channels.Channel<JSONObject?>(candidatePaths.size)
+                val jobs = candidatePaths.map { path ->
+                    launch {
+                        results.send(
+                            client.executeAuthenticatedRequest(method = "GET", path = path).getOrNull()
+                                ?.decodeToString()
+                                ?.let(::parseSetkaProfileResponse)
+                        )
+                    }
+                }
+                var found: JSONObject? = null
+                for (i in candidatePaths.indices) {
+                    val r = results.receive() ?: continue
+                    if (found == null) found = r
+                    if (r.hasUsefulSetkaProfilePayload()) {
+                        found = r
+                        break
+                    }
+                }
+                jobs.forEach { it.cancel() }
+                found
             }
-            value = payloads.firstOrNull { it.hasUsefulSetkaProfilePayload() } ?: payloads.firstOrNull()
+            if (best != null) setkaProfileCache[userId.value] = best
+            value = best
         }
         val canCall by getCanCall(dmRoomId, setkaProfile)
         val backgroundMxc = setkaProfile?.optString("background_mxc")?.takeIf { it.isNotBlank() }
@@ -158,11 +177,13 @@ class UserProfilePresenter(
                 value = null
                 return@produceState
             }
+            // Cached per process: reopening a profile shows the video instantly.
+            profileVideoCache[backgroundMxc]?.let { value = it; return@produceState }
             val file = client.matrixMediaLoader
                 .downloadMediaFile(MediaSource(backgroundMxc), "video/mp4", "profile_background.mp4")
                 .getOrNull()
+            file?.path()?.let { profileVideoCache[backgroundMxc] = it }
             value = file?.path()
-            awaitDispose { file?.close() }
         }
 
         fun handleEvent(event: UserProfileEvents) {
@@ -300,3 +321,6 @@ private fun JSONObject?.toSetkaPresenceText(): String? {
         else -> null
     }
 }
+
+private val setkaProfileCache = java.util.concurrent.ConcurrentHashMap<String, JSONObject>()
+private val profileVideoCache = java.util.concurrent.ConcurrentHashMap<String, String>()

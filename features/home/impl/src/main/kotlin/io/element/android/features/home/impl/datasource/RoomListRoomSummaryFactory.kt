@@ -43,7 +43,8 @@ class RoomListRoomSummaryFactory(
         return RoomListRoomSummary(
             id = roomSummary.roomId.value,
             roomId = roomSummary.roomId,
-            name = roomInfo.name,
+            name = (if (roomInfo.isDm) io.element.android.libraries.matrix.api.setka.SetkaContactNames.forRoom(roomSummary.roomId.value) else null)
+                ?: roomInfo.name,
             numberOfUnreadMessages = roomInfo.numUnreadMessages,
             numberOfUnreadMentions = roomInfo.numUnreadMentions,
             numberOfUnreadNotifications = roomInfo.numUnreadNotifications,

@@ -14,6 +14,10 @@ sealed interface HomeEvent {
     data class SelectHomeNavigationBarItem(val item: HomeNavigationBarItem) : HomeEvent
     data class SwitchToAccount(val sessionId: SessionId) : HomeEvent
     data object RefreshContacts : HomeEvent
+    /** null = leave unchanged; empty string = clear. */
+    data class SaveMyProfile(val bio: String? = null, val colorHex: String? = null, val backgroundMxc: String? = null) : HomeEvent
+    data class UploadProfileBackground(val mimeType: String, val data: ByteArray) : HomeEvent
+    data class UploadProfileAvatar(val mimeType: String, val data: ByteArray) : HomeEvent
     data object ToggleQuickTheme : HomeEvent
     data object RefreshSetkaPlus : HomeEvent
     data class BuySetkaPlusPlan(val planId: String) : HomeEvent

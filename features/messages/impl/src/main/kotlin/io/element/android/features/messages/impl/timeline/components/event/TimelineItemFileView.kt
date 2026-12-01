@@ -41,7 +41,7 @@ fun TimelineItemFileView(
             Icon(
                 resourceId = CompoundDrawables.ic_compound_attachment,
                 contentDescription = stringResource(CommonStrings.common_file),
-                tint = ElementTheme.colors.iconPrimary,
+                tint = androidx.compose.ui.graphics.Color.White,
                 modifier = Modifier
                     .size(16.dp)
                     .rotate(-45f),

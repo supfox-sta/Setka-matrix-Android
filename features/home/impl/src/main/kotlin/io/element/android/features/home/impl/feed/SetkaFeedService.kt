@@ -149,6 +149,7 @@ data class SetkaFeedPost(
     val channelName: String?,
     val channelAvatar: String?,
     val categoryLabel: String?,
+    val formattedBody: String? = null,
 )
 
 data class SetkaFeedPage(
@@ -249,6 +250,7 @@ private fun JSONObject.toFeedPage(): SetkaFeedPage {
                     channelName = item.optString("room_name").trim().takeIf { it.isNotBlank() },
                     channelAvatar = item.optString("room_avatar_url").trim().takeIf { it.isNotBlank() },
                     categoryLabel = item.optString("category_label").trim().takeIf { it.isNotBlank() },
+                    formattedBody = item.optString("formatted_body").takeIf { it.isNotBlank() },
                 )
             )
         }

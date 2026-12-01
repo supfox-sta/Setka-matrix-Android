@@ -26,6 +26,7 @@ class DefaultLegacyGalleryMediaProvider(
             MediaStore.MediaColumns.MIME_TYPE,
             MediaStore.Files.FileColumns.MEDIA_TYPE,
             MediaStore.Video.VideoColumns.DURATION,
+            MediaStore.MediaColumns.BUCKET_DISPLAY_NAME,
         )
         val selection = buildString {
             append(MediaStore.Files.FileColumns.MEDIA_TYPE)
@@ -51,6 +52,7 @@ class DefaultLegacyGalleryMediaProvider(
                 val mimeTypeColumn = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.MIME_TYPE)
                 val mediaTypeColumn = cursor.getColumnIndexOrThrow(MediaStore.Files.FileColumns.MEDIA_TYPE)
                 val durationColumn = cursor.getColumnIndex(MediaStore.Video.VideoColumns.DURATION)
+                val bucketColumn = cursor.getColumnIndex(MediaStore.MediaColumns.BUCKET_DISPLAY_NAME)
 
                 while (cursor.moveToNext() && size < limit) {
                     val mimeType = cursor.getString(mimeTypeColumn)?.takeIf { it.isNotBlank() } ?: continue
@@ -63,6 +65,7 @@ class DefaultLegacyGalleryMediaProvider(
                             mimeType = mimeType,
                             isVideo = isVideo,
                             durationMillis = cursor.getLongOrNull(durationColumn)?.takeIf { isVideo },
+                            bucket = if (bucketColumn >= 0 && !cursor.isNull(bucketColumn)) cursor.getString(bucketColumn) else null,
                         )
                     )
                 }

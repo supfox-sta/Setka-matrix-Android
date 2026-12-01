@@ -257,11 +257,11 @@ private fun CustomIconButton(
     IconButton(
         onClick = onClick,
         modifier = Modifier
-            .background(color = ElementTheme.colors.bgCanvasDefault, shape = CircleShape)
+            .background(color = ElementTheme.colors.iconAccentPrimary, shape = CircleShape)
             .size(36.dp),
         enabled = enabled,
         colors = IconButtonDefaults.iconButtonColors(
-            contentColor = ElementTheme.colors.iconSecondary,
+            contentColor = androidx.compose.ui.graphics.Color.White,
             disabledContentColor = ElementTheme.colors.iconDisabled,
         ),
         content = content,

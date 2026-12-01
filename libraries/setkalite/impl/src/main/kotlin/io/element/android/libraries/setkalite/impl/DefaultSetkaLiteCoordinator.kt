@@ -149,6 +149,11 @@ class DefaultSetkaLiteCoordinator(
     }
 
     override suspend fun refreshAvailability() {
+        // Setka Lite ("slow internet mode") is removed: never available, never enabled, and the saved flag is cleared.
+        runCatching { appPreferencesStore.setSetkaLiteEnabled(false) }
+        _state.update { it.copy(isAvailable = false, isEnabled = false, showLiteSuggestion = false) }
+        coordinatorState.setEnabled(false)
+        if (true) return
         if (!isSetkaSession) {
             _state.update { it.copy(isAvailable = false, isEnabled = false, showLiteSuggestion = false) }
             coordinatorState.setEnabled(false)
@@ -159,6 +164,7 @@ class DefaultSetkaLiteCoordinator(
     }
 
     override suspend fun runSpeedProbeIfNeeded() {
+        if (true) return
         if (!_state.value.isAvailable) {
             refreshAvailability()
         }
@@ -177,6 +183,12 @@ class DefaultSetkaLiteCoordinator(
     }
 
     override suspend fun setEnabled(enabled: Boolean) {
+        if (true) {
+            appPreferencesStore.setSetkaLiteEnabled(false)
+            coordinatorState.setEnabled(false)
+            _state.update { it.copy(isEnabled = false, showLiteSuggestion = false) }
+            return
+        }
         appPreferencesStore.setSetkaLiteEnabled(enabled)
         if (enabled) {
             appPreferencesStore.setSetkaLiteSuggestionDismissed(true)

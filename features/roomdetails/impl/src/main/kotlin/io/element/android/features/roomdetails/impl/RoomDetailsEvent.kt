@@ -15,5 +15,6 @@ sealed interface RoomDetailsEvent {
     data class CopyToClipboard(val text: String) : RoomDetailsEvent
     data class SetFavorite(val isFavorite: Boolean) : RoomDetailsEvent
     data object ToggleContact : RoomDetailsEvent
+    data class SaveContact(val name: String, val email: String?, val phone: String?) : RoomDetailsEvent
     data class SetWallpaper(val style: String?) : RoomDetailsEvent
 }

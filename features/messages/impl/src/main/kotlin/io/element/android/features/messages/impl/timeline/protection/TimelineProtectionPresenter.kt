@@ -41,14 +41,10 @@ class TimelineProtectionPresenter(
         val isSetkaLiteEnabled = setkaLiteMediaGate.isLiteEnabled.collectAsState()
         val protectionState by remember {
             derivedStateOf {
-                val isPreviewEnabled = mediaPreviewValue.value.isPreviewEnabled(roomInfo.value.joinRule)
-                when {
-                    isSetkaLiteEnabled.value -> {
-                        ProtectionState.RenderOnly(eventIds = allowedEvents.value.toImmutableSet())
-                    }
-                    isPreviewEnabled -> ProtectionState.RenderAll
-                    else -> ProtectionState.RenderOnly(eventIds = allowedEvents.value.toImmutableSet())
-                }
+                // Setka: media is always shown inline (no "Show" placeholder); the old media-preview setting and
+                // the removed Lite mode no longer hide anything.
+                @Suppress("UNUSED_VARIABLE") val ignored = mediaPreviewValue.value to isSetkaLiteEnabled.value to roomInfo.value
+                ProtectionState.RenderAll
             }
         }
 

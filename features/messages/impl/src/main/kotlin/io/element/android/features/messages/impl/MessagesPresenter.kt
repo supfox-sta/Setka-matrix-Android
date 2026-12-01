@@ -320,13 +320,14 @@ class MessagesPresenter(
             typingNotificationState.renderTypingNotifications,
         ) {
             derivedStateOf {
-                if (!roomInfo.isDm) return@derivedStateOf null
                 if (typingNotificationState.renderTypingNotifications &&
                     typingNotificationState.typingMembers.isNotEmpty()
                 ) {
-                    typingNotificationPlainText(context, typingNotificationState.typingMembers)
-                } else {
+                    typingNotificationPlainText(context, typingNotificationState.typingMembers, roomInfo.isDm)
+                } else if (roomInfo.isDm) {
                     dmUserPresenceText
+                } else {
+                    null
                 }
             }
         }
@@ -347,8 +348,7 @@ class MessagesPresenter(
                             count,
                         )
                     }
-                    roomInfo.isDm -> dmHeaderSubtitle
-                    else -> null
+                    else -> dmHeaderSubtitle
                 }
             }
         }
@@ -389,11 +389,14 @@ class MessagesPresenter(
                 dmUserStatusEmojiMxc = null
                 return@LaunchedEffect
             }
-            dmUserPresenceText = withContext(dispatchers.io) {
-                fetchPresenceText(matrixClient, userId.value)
-            }
             dmUserStatusEmojiMxc = withContext(dispatchers.io) {
                 matrixClient.fetchSetkaStatusEmojiMxc(userId)
+            }
+            while (true) {
+                dmUserPresenceText = withContext(dispatchers.io) {
+                    fetchPresenceText(matrixClient, userId.value)
+                }
+                kotlinx.coroutines.delay(30_000)
             }
         }
 
@@ -816,6 +819,11 @@ private suspend fun fetchPresenceText(client: MatrixClient, userId: String): Str
     val lastActiveAgoMs = json.optLong("last_active_ago", -1L)
 
     if (presence == "online" || currentlyActive) return "В сети"
-    if (lastActiveAgoMs in 0..(24L * 60L * 60L * 1000L)) return "Был(-а) недавно"
-    return "Был(-а) давно"
+    if (lastActiveAgoMs < 0) return "Был(-а) давно"
+    val lastActive = java.util.Calendar.getInstance().apply { timeInMillis = System.currentTimeMillis() - lastActiveAgoMs }
+    val now = java.util.Calendar.getInstance()
+    val sameDay = now.get(java.util.Calendar.YEAR) == lastActive.get(java.util.Calendar.YEAR) &&
+        now.get(java.util.Calendar.DAY_OF_YEAR) == lastActive.get(java.util.Calendar.DAY_OF_YEAR)
+    val pattern = if (sameDay) "'был(-а) в' HH:mm" else "'был(-а)' dd.MM.yyyy"
+    return java.text.SimpleDateFormat(pattern, java.util.Locale.getDefault()).format(lastActive.time)
 }

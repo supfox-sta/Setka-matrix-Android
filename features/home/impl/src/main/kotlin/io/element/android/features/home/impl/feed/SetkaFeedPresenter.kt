@@ -43,6 +43,7 @@ class SetkaFeedPresenter(
             return SetkaFeedState.hidden(eventSink = { })
         }
 
+        remember(matrixClient) { SetkaFeedMediaFiles.install(matrixClient) }
         var selectedTab by remember { mutableStateOf(SetkaFeedTab.Recommended) }
         var posts by remember { mutableStateOf<ImmutableList<SetkaFeedPost>>(persistentListOf()) }
         var isLoading by remember { mutableStateOf(true) }

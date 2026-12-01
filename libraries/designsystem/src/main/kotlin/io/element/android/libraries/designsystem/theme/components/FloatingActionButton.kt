@@ -16,6 +16,7 @@ import androidx.compose.material3.FloatingActionButtonElevation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import io.element.android.libraries.designsystem.modifiers.pressScale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.tooling.preview.Preview
@@ -43,7 +44,7 @@ fun FloatingActionButton(
 ) {
     androidx.compose.material3.FloatingActionButton(
         onClick = onClick,
-        modifier = modifier.testTag(TestTags.floatingActionButton),
+        modifier = modifier.testTag(TestTags.floatingActionButton).pressScale(interactionSource, 0.9f),
         shape = shape,
         containerColor = containerColor,
         contentColor = contentColor,

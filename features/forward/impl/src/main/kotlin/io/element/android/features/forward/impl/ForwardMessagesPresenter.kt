@@ -64,12 +64,15 @@ class ForwardMessagesPresenter(
         eventId: EventId,
         roomIds: List<RoomId>,
     ) = launch {
+        val eventIds = io.element.android.features.forward.api.SetkaForwardQueue.consume(eventId)
         suspend {
-            timelineProvider.getActiveTimeline().forwardEvent(eventId, roomIds)
-                .onFailure {
-                    Timber.e(it, "Error while forwarding event")
-                }
-                .getOrThrow()
+            eventIds.forEach { id ->
+                timelineProvider.getActiveTimeline().forwardEvent(id, roomIds)
+                    .onFailure {
+                        Timber.e(it, "Error while forwarding event")
+                    }
+                    .getOrThrow()
+            }
             roomIds
         }.runCatchingUpdatingState(forwardingActionState)
     }

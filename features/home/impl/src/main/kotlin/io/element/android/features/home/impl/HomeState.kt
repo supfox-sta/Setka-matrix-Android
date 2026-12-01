@@ -41,6 +41,7 @@ data class HomeState(
     val directLogoutState: DirectLogoutState,
     val setkaPlusState: HomeSetkaPlusState = HomeSetkaPlusState(),
     val statusEmojiState: HomeStatusEmojiState = HomeStatusEmojiState(),
+    val myProfile: io.element.android.features.home.impl.model.HomeMyProfile = io.element.android.features.home.impl.model.HomeMyProfile(),
     val statusEmojiByUserId: kotlinx.collections.immutable.ImmutableMap<String, String> =
         kotlinx.collections.immutable.persistentMapOf(),
     val setkaSyncState: SetkaServerRecoverySyncState? = null,

@@ -78,7 +78,7 @@ private fun TimelineItemAttachmentHeaderView(
             modifier = Modifier
                 .size(iconSize)
                 .clip(CircleShape)
-                .background(ElementTheme.colors.bgCanvasDefault),
+                .background(ElementTheme.colors.iconAccentPrimary),
             contentAlignment = Alignment.Center,
         ) {
             icon()

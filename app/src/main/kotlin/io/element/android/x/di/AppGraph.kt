@@ -35,3 +35,5 @@ interface AppGraph : NodeFactoriesBindings {
         ): AppGraph
     }
 }
+
+// touched to force dependency-graph regeneration (new CallBindings accessor)

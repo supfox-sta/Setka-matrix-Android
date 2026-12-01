@@ -17,19 +17,23 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 
+/** One process-wide listener instead of registering/unregistering one per timeline row. */
+private object TalkbackObserver {
+    val state = mutableStateOf(false)
+    private var registered = false
+
+    fun ensureRegistered(context: android.content.Context) {
+        if (registered) return
+        registered = true
+        val manager = context.applicationContext.getSystemService(AccessibilityManager::class.java) ?: return
+        state.value = manager.isTouchExplorationEnabled
+        manager.addTouchExplorationStateChangeListener { enabled -> state.value = enabled }
+    }
+}
+
 @Composable
 fun isTalkbackActive(): Boolean {
     val context = LocalContext.current
-    val accessibilityManager = remember { context.getSystemService(AccessibilityManager::class.java) }
-    var isTouchExplorationEnabled by remember { mutableStateOf(accessibilityManager.isTouchExplorationEnabled) }
-    DisposableEffect(Unit) {
-        val listener = AccessibilityManager.TouchExplorationStateChangeListener { enabled ->
-            isTouchExplorationEnabled = enabled
-        }
-        accessibilityManager.addTouchExplorationStateChangeListener(listener)
-        onDispose {
-            accessibilityManager.removeTouchExplorationStateChangeListener(listener)
-        }
-    }
-    return isTouchExplorationEnabled
+    TalkbackObserver.ensureRegistered(context)
+    return TalkbackObserver.state.value
 }

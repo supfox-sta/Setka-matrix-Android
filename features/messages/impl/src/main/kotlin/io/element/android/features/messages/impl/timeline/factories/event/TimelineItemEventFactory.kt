@@ -61,7 +61,13 @@ class TimelineItemEventFactory(
         val currentSender = currentTimelineItem.event.sender
         val groupPosition =
             computeGroupPosition(currentTimelineItem, timelineItems, index)
-        val senderProfile = currentTimelineItem.event.senderProfile
+        val rawSenderProfile = currentTimelineItem.event.senderProfile
+        val contactName = io.element.android.libraries.matrix.api.setka.SetkaContactNames.forUser(currentSender.value)
+        val senderProfile = if (contactName != null && rawSenderProfile is io.element.android.libraries.matrix.api.timeline.item.event.ProfileDetails.Ready) {
+            rawSenderProfile.copy(displayName = contactName, displayNameAmbiguous = false)
+        } else {
+            rawSenderProfile
+        }
         val sentTime = dateFormatter.format(
             timestamp = currentTimelineItem.event.timestamp,
             mode = DateFormatterMode.TimeOnly,

@@ -55,6 +55,7 @@ data class SetkaSticker(
     val width: Int?,
     val height: Int?,
     val size: Long?,
+    val emoji: String? = null,
 )
 
 data class SetkaStickerPack(
@@ -64,6 +65,10 @@ data class SetkaStickerPack(
     val stickers: List<SetkaSticker>,
     val createdAt: Long?,
     val updatedAt: Long?,
+    /** Imported from another user: mirrors the owner's version, cannot be edited, only removed from my list. */
+    val readOnly: Boolean = false,
+    val ownerUserId: String? = null,
+    val sourcePackId: String? = null,
 )
 
 data class SetkaPlusPaymentRequest(
@@ -126,3 +131,6 @@ fun SetkaSticker.inlineEmojiToken(): String {
         .ifEmpty { "emoji" }
     return ":$normalizedName:"
 }
+
+/** Plain (unicode) emoji that stands for this sticker / custom emoji; used for search and notifications. */
+fun SetkaSticker.plainEmoji(): String = emoji?.takeIf { it.isNotBlank() } ?: "\uD83D\uDE42"

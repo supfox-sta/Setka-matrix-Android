@@ -18,5 +18,8 @@ import io.element.android.features.call.impl.ui.IncomingCallActivity
 interface CallBindings {
     fun inject(callActivity: ElementCallActivity)
     fun inject(callActivity: IncomingCallActivity)
+    fun appPreferencesStore(): io.element.android.libraries.preferences.api.store.AppPreferencesStore
+    fun callWidgetProvider(): io.element.android.features.call.impl.utils.CallWidgetProvider
+    fun matrixClientProvider(): io.element.android.libraries.matrix.api.MatrixClientProvider
     fun inject(declineCallBroadcastReceiver: DeclineCallBroadcastReceiver)
 }

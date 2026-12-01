@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="screen_home_tab_profile">Профиль</string>
     <string name="screen_home_tab_channels">Feed</string>
     <string name="screen_home_feed_tab_recommended">Recommended</string>
     <string name="screen_home_feed_tab_subscriptions">Subscriptions</string>

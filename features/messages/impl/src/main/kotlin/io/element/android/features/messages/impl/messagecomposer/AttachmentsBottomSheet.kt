@@ -79,11 +79,16 @@ internal fun AttachmentsBottomSheet(
         }
     }
 
-    if (isVisible) {
+    androidx.compose.animation.AnimatedVisibility(
+        modifier = modifier,
+        visible = isVisible,
+        enter = androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(180)),
+        exit = androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(160)),
+    ) {
         Box(
-            modifier = modifier
+            modifier = Modifier
                 .fillMaxSize()
-                .background(ElementTheme.colors.bgCanvasDefault.copy(alpha = 0.12f))
+                .background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.28f))
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
@@ -93,6 +98,18 @@ internal fun AttachmentsBottomSheet(
                 modifier = Modifier
                     .align(Alignment.BottomStart)
                     .padding(horizontal = 12.dp, vertical = 12.dp)
+                    .animateEnterExit(
+                        enter = androidx.compose.animation.scaleIn(
+                            animationSpec = androidx.compose.animation.core.spring(dampingRatio = 0.72f, stiffness = 520f),
+                            initialScale = 0.35f,
+                            transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 1f),
+                        ) + androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(140)),
+                        exit = androidx.compose.animation.scaleOut(
+                            animationSpec = androidx.compose.animation.core.tween(150),
+                            targetScale = 0.6f,
+                            transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 1f),
+                        ) + androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(120)),
+                    )
                     .imePadding()
                     .navigationBarsPadding()
                     .clickable(

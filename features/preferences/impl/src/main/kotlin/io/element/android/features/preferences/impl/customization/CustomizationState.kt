@@ -31,6 +31,7 @@ data class CustomizationState(
     val homeBackgroundImageUri: String?,
     val defaultRoomWallpaperStyle: String?,
     val enableChatAnimations: Boolean,
+    val fastReactionEmoji: String = "❤️",
     val enableBlurEffects: Boolean,
     val callAudioBackgroundStyle: String,
     val callPreferEarpieceByDefault: Boolean,

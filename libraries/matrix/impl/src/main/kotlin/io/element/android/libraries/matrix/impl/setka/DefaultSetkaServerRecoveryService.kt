@@ -56,11 +56,20 @@ class DefaultSetkaServerRecoveryService(
     init {
         if (isSetkaSession) {
             scope.launch {
-                runCatching {
-                    awaitEncryptionReady()
-                    refreshSyncStateFromLocalAndServer()
-                }.onFailure { error ->
-                    Timber.w(error, "Failed to refresh Setka recovery state on session start")
+                // Retry with backoff: a flaky network / slow sync must not leave the account without an S/Key.
+                val delaysMs = longArrayOf(0, 5_000, 15_000, 45_000, 120_000)
+                for (waitMs in delaysMs) {
+                    if (waitMs > 0) kotlinx.coroutines.delay(waitMs)
+                    if (syncMutex.isLocked) continue
+                    // No mutex here: holding it would block the login flow (evaluateLoginRecovery) and freeze sign-in.
+                    val ok = runCatching {
+                        awaitEncryptionReady()
+                        refreshSyncStateFromLocalAndServer()
+                    }.onFailure { error ->
+                        Timber.w(error, "Failed to refresh Setka recovery state on session start")
+                    }.isSuccess
+                    val state = _syncState.value
+                    if (ok && state != SetkaServerRecoverySyncState.Error && state != SetkaServerRecoverySyncState.Unknown) break
                 }
             }
         }
@@ -78,11 +87,21 @@ class DefaultSetkaServerRecoveryService(
 
             if (loginVerified) {
                 if (recoveryState == RecoveryState.ENABLED) {
+                    if (!status.recoveryBackupAvailable) {
+                        // Recovery exists locally (e.g. fresh account) but the S/Key was never stored on the server.
+                        log("Local recovery enabled but no server backup; will publish a fresh key")
+                        return@withLock SetkaLoginRecoveryEvaluation.ProceedWithFreshKey
+                    }
                     _syncState.value = SetkaServerRecoverySyncState.Synced
                     log("Login already verified and local recovery enabled")
                     return@withLock SetkaLoginRecoveryEvaluation.ProceedWithoutFreshKey
                 }
                 if (status.recoveryBackupAvailable && applyServerRecoveryKeyForLogin()) {
+                    return@withLock SetkaLoginRecoveryEvaluation.ProceedWithFreshKey
+                }
+                if (!status.recoveryBackupAvailable && recoveryState != RecoveryState.ENABLED) {
+                    // Brand-new account: nothing to restore, publish a fresh key right after login.
+                    log("Fresh account without recovery backup; will publish a fresh key")
                     return@withLock SetkaLoginRecoveryEvaluation.ProceedWithFreshKey
                 }
                 _syncState.value = SetkaServerRecoverySyncState.Synced
@@ -223,7 +242,10 @@ class DefaultSetkaServerRecoveryService(
                 }
             }
             recoveryState == RecoveryState.ENABLED -> {
-                _syncState.value = SetkaServerRecoverySyncState.ServerBackupMissing
+                // Local recovery without a server copy: create a fresh key and store it right away.
+                _syncState.value = SetkaServerRecoverySyncState.Uploading
+                publishFreshRecoveryKey()
+                markSyncedAfterUpload()
             }
             else -> {
                 publishFreshRecoveryKey()
@@ -300,16 +322,18 @@ class DefaultSetkaServerRecoveryService(
 
     private suspend fun createRecoveryKeyViaEnableRecovery(): String {
         return withTimeout(RECOVERY_OPERATION_TIMEOUT) {
-            val progressDeferred = kotlinx.coroutines.coroutineScope {
-                async {
+            // The progress collector must be started first AND awaited only after enableRecovery() runs.
+            // (Returning the Deferred out of coroutineScope {} used to block until Done, which never came: key was never created.)
+            kotlinx.coroutines.coroutineScope {
+                val done = async(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
                     encryptionService.enableRecoveryProgressStateFlow
                         .filterIsInstance<EnableRecoveryProgress.Done>()
                         .first()
                         .recoveryKey
                 }
+                encryptionService.enableRecovery(waitForBackupsToUpload = false).getOrThrow()
+                done.await().trim()
             }
-            encryptionService.enableRecovery(waitForBackupsToUpload = false).getOrThrow()
-            progressDeferred.await().trim()
         }
     }
 
@@ -358,18 +382,23 @@ class DefaultSetkaServerRecoveryService(
     }
 
     private suspend fun awaitEncryptionReady() {
-        withTimeout(ENCRYPTION_READY_TIMEOUT) {
-            encryptionService.backupStateStateFlow.first { it != BackupState.WAITING_FOR_SYNC }
-            encryptionService.recoveryStateStateFlow.first { it != RecoveryState.WAITING_FOR_SYNC }
-        }
+        // A brand-new account can sit in WAITING_FOR_SYNC for a while; don't fail the whole flow, just proceed.
+        runCatching {
+            withTimeout(ENCRYPTION_READY_TIMEOUT) {
+                encryptionService.backupStateStateFlow.first { it != BackupState.WAITING_FOR_SYNC }
+                encryptionService.recoveryStateStateFlow.first { it != RecoveryState.WAITING_FOR_SYNC }
+            }
+        }.onFailure { Log.w(TAG, "Encryption not ready after timeout, continuing anyway", it) }
     }
 
     private suspend fun awaitRecoveryStateSettled() {
-        withTimeout(RECOVERY_STATE_TIMEOUT) {
-            encryptionService.recoveryStateStateFlow.first { state ->
-                state != RecoveryState.WAITING_FOR_SYNC && state != RecoveryState.UNKNOWN
+        runCatching {
+            withTimeout(RECOVERY_STATE_TIMEOUT) {
+                encryptionService.recoveryStateStateFlow.first { state ->
+                    state != RecoveryState.WAITING_FOR_SYNC && state != RecoveryState.UNKNOWN
+                }
             }
-        }
+        }.onFailure { Log.w(TAG, "Recovery state did not settle in time", it) }
     }
 
     private suspend fun ensureKeyStorageEnabled() {
@@ -403,7 +432,7 @@ class DefaultSetkaServerRecoveryService(
 
     private companion object {
         const val TAG = "SetkaRecovery"
-        val ENCRYPTION_READY_TIMEOUT = 60.seconds
+        val ENCRYPTION_READY_TIMEOUT = 20.seconds
         val RECOVERY_STATE_TIMEOUT = 30.seconds
         val RECOVERY_OPERATION_TIMEOUT = 120.seconds
         val BACKUP_ENABLE_TIMEOUT = 30.seconds

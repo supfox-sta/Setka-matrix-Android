@@ -10,6 +10,7 @@ package io.element.android.features.messages.impl.attachments.preview
 
 sealed interface AttachmentsPreviewEvent {
     data object SendAttachment : AttachmentsPreviewEvent
+    data class ReplaceImage(val uri: android.net.Uri) : AttachmentsPreviewEvent
     data object CancelAndDismiss : AttachmentsPreviewEvent
     data object CancelAndClearSendState : AttachmentsPreviewEvent
 }

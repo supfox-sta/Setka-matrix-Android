@@ -31,7 +31,15 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -41,6 +49,8 @@ import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.heightIn
@@ -73,6 +83,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -96,6 +107,7 @@ import io.element.android.compound.tokens.generated.CompoundIcons
 import io.element.android.features.home.impl.feed.SetkaFeedView
 import io.element.android.features.home.impl.channels.SetkaChannelDiscoveryOverlay
 import io.element.android.features.home.impl.components.ContactsContentView
+import io.element.android.features.home.impl.components.SetkaProfileView
 import io.element.android.features.home.impl.components.SetkaLiteSuggestionBanner
 import io.element.android.features.home.impl.components.SetkaTransferQueueBottomSheet
 import io.element.android.features.home.impl.components.HomeCreateActionsBottomSheet
@@ -160,6 +172,7 @@ fun HomeView(
     onRoomClick: (RoomId) -> Unit,
     onUserProfileClick: (UserId) -> Unit,
     onSettingsClick: () -> Unit,
+    onEditProfileClick: () -> Unit = {},
     onSetUpRecoveryClick: () -> Unit,
     onConfirmRecoveryKeyClick: () -> Unit,
     onStartChatClick: () -> Unit,
@@ -238,6 +251,7 @@ fun HomeView(
                 onRoomClick = { if (firstThrottler.canHandle()) onRoomClick(it) },
                 onUserProfileClick = { if (firstThrottler.canHandle()) onUserProfileClick(it) },
                 onOpenSettings = { if (firstThrottler.canHandle()) onSettingsClick() },
+                onEditProfileClick = { if (firstThrottler.canHandle()) onEditProfileClick() },
                 onStartChatClick = {
                     if (homeState.roomListState.searchState.isSearchActive) {
                         homeState.roomListState.eventSink(RoomListEvent.ToggleSearchResults)
@@ -263,6 +277,9 @@ fun HomeView(
             )
         // This overlaid view will only be visible when state.displaySearchResults is true
         if (state.searchState.isSearchActive) {
+            io.element.android.features.home.impl.components.SetkaFullScreenDialog(
+                onDismiss = { state.searchState.eventSink(io.element.android.features.home.impl.search.RoomListSearchEvent.ToggleSearchVisibility) },
+            ) {
             RoomListSearchView(
                 state = state.searchState,
                 eventSink = state.eventSink,
@@ -274,8 +291,10 @@ fun HomeView(
                 transparentBackground = false,
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(Color.Transparent)
+                    .background(homeBackgroundColor)
+                    .imePadding()
             )
+            }
         }
         acceptDeclineInviteView()
     }
@@ -290,6 +309,7 @@ private fun HomeScaffold(
     onRoomClick: (RoomId) -> Unit,
     onUserProfileClick: (UserId) -> Unit,
     onOpenSettings: () -> Unit,
+    onEditProfileClick: () -> Unit,
     onStartChatClick: () -> Unit,
     onCreateChannelClick: () -> Unit,
     onSearchUsers: suspend (String) -> List<MatrixUser>,
@@ -309,7 +329,7 @@ private fun HomeScaffold(
     }
 
     val appBarState = rememberTopAppBarState()
-    val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior(appBarState)
+    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior(appBarState)
     val snackbarHostState = rememberSnackbarHostState(snackbarMessage = state.snackbarMessage)
     val roomListState: RoomListState = state.roomListState
 
@@ -331,7 +351,9 @@ private fun HomeScaffold(
     val channelsLazyListState = rememberLazyListState()
     val coroutineScope = rememberCoroutineScope()
     val context = LocalContext.current
+    var phonebookNamesByUserId by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var suggestedUsers by remember { mutableStateOf<ImmutableList<MatrixUser>>(persistentListOf()) }
+    var phoneInvites by remember { mutableStateOf<ImmutableList<io.element.android.features.home.impl.components.PhoneInvite>>(persistentListOf()) }
     var didSyncPhonebook by remember { mutableStateOf(false) }
     var hasContactsPermission by remember {
         mutableStateOf(
@@ -365,12 +387,22 @@ private fun HomeScaffold(
     val contactNameMap = remember(state.contacts) {
         state.contacts.associateBy({ it.roomId.value }, { it.displayName })
     }
+    // Names by DM counterpart: server contact names win over phonebook names.
+    val userNameMap = remember(state.contacts, phonebookNamesByUserId) {
+        buildMap<String, String> {
+            putAll(phonebookNamesByUserId)
+            state.contacts.forEach { c ->
+                val uid = c.userId?.value ?: return@forEach
+                if (c.displayName.isNotBlank() && c.displayName != uid) put(uid, c.displayName)
+            }
+        }
+    }
     val currentUser = remember(state.currentUserAndNeighbors) {
         state.currentUserAndNeighbors.getOrNull(state.currentUserAndNeighbors.size / 2)
             ?: state.currentUserAndNeighbors.firstOrNull()
     }
-    val decoratedRoomListState = remember(state.roomListState, contactNameMap) {
-        decorateRoomListStateWithContacts(state.roomListState, contactNameMap)
+    val decoratedRoomListState = remember(state.roomListState, contactNameMap, userNameMap) {
+        decorateRoomListStateWithContacts(state.roomListState, contactNameMap, userNameMap)
     }
     fun dismissSearchIfActive() {
         if (roomListState.searchState.isSearchActive) {
@@ -384,7 +416,7 @@ private fun HomeScaffold(
     }
 
     LaunchedEffect(Unit) {
-        // Telegram-like: offer to sync phone contacts early so user can discover people immediately.
+        // Offer to sync phone contacts early so user can discover people immediately.
         if (!hasContactsPermission) {
             contactsPermissionLauncher.launch(Manifest.permission.READ_CONTACTS)
         }
@@ -393,10 +425,15 @@ private fun HomeScaffold(
     LaunchedEffect(hasContactsPermission, didSyncPhonebook) {
         if (!hasContactsPermission || didSyncPhonebook) return@LaunchedEffect
         didSyncPhonebook = true
-        suggestedUsers = loadPhonebookSuggestions(
+        val phonebookNames = java.util.concurrent.ConcurrentHashMap<String, String>()
+        val (matched, invites) = loadPhonebookSuggestions(
             context = context,
             onSearchUsers = onSearchUsers,
+            nameSink = phonebookNames,
         )
+        phonebookNamesByUserId = phonebookNames.toMap()
+        suggestedUsers = matched
+        phoneInvites = invites
     }
 
     Box(
@@ -472,15 +509,26 @@ private fun HomeScaffold(
         bottomBar = {
             if (state.showNavigationBar) {
                 val coroutineScope = rememberCoroutineScope()
+                val unreadChatsCount = (roomListState.contentState as? RoomListContentState.Rooms)
+                    ?.summaries
+                    ?.count { r ->
+                        !r.isSpace && r.userDefinedNotificationMode != io.element.android.libraries.matrix.api.room.RoomNotificationMode.MUTE &&
+                            (r.numberOfUnreadMessages > 0 || r.numberOfUnreadNotifications > 0 || r.numberOfUnreadMentions > 0 || r.isMarkedUnread)
+                    } ?: 0
                 HomeBottomBar(
+                    unreadChatsCount = unreadChatsCount,
                     currentHomeNavigationBarItem = state.currentHomeNavigationBarItem,
                     visibleItems = HomeNavigationBarItem.entries
                         .filter { it != HomeNavigationBarItem.Contacts }
                         .let { items ->
                             if (state.showSetkaChannelsTab) items else items.filter { it != HomeNavigationBarItem.Channels }
                         },
-                    containerColor = bottomBarColor.copy(alpha = 0.86f),
+                    containerColor = bottomBarColor.copy(alpha = 0.6f),
                     contentColor = bottomBarContentColor,
+                    hazeState = hazeState,
+                    onOpenContacts = { showContactsOverlay = true },
+                    onOpenSettings = onOpenSettings,
+                    onSearch = { roomListState.eventSink(RoomListEvent.ToggleSearchResults) },
                     onItemClick = { item ->
                         // scroll to top if selecting the same item
                         if (item == state.currentHomeNavigationBarItem) {
@@ -489,6 +537,7 @@ private fun HomeScaffold(
                                 HomeNavigationBarItem.Spaces -> spacesLazyListState
                                 HomeNavigationBarItem.Contacts -> contactsLazyListState
                                 HomeNavigationBarItem.Channels -> channelsLazyListState
+                                HomeNavigationBarItem.Profile -> channelsLazyListState
                             }
                             coroutineScope.launch {
                                 if (lazyListStateTarget.firstVisibleItemIndex > 10) {
@@ -502,10 +551,6 @@ private fun HomeScaffold(
                             state.eventSink(HomeEvent.SelectHomeNavigationBarItem(item))
                         }
                     },
-                    modifier = Modifier.hazeEffect(
-                        state = hazeState,
-                        style = HazeMaterials.thick(),
-                    )
                 )
             }
         },
@@ -562,6 +607,8 @@ private fun HomeScaffold(
                         ContactsContentView(
                             contacts = state.contacts,
                             suggestedUsers = suggestedUsers,
+                            phoneInvites = phoneInvites,
+                            onInvitePhone = { invite -> invitePhoneViaSms(context, invite.phone) },
                             onSuggestedUserClick = { user -> onUserProfileClick(user.userId) },
                             onSuggestedUserAdd = { user ->
                                 coroutineScope.launch {
@@ -596,6 +643,20 @@ private fun HomeScaffold(
                                 )
                                 .consumeWindowInsets(padding)
                                 .hazeSource(state = hazeState),
+                        )
+                    }
+                    HomeNavigationBarItem.Profile -> {
+                        SetkaProfileView(
+                            user = currentUser,
+                            profile = state.myProfile,
+                            onPickAvatar = { mime, data -> state.eventSink(HomeEvent.UploadProfileAvatar(mime, data)) },
+                            onPickBackground = { mime, data -> state.eventSink(HomeEvent.UploadProfileBackground(mime, data)) },
+                            onSaveProfile = { bio, color, bg -> state.eventSink(HomeEvent.SaveMyProfile(bio, color, bg)) },
+                            onSettings = onOpenSettings,
+                            onEditProfile = onEditProfileClick,
+                            onOpenContacts = { showContactsOverlay = true },
+                            contentPadding = padding,
+                            modifier = Modifier.hazeSource(state = hazeState),
                         )
                     }
                     HomeNavigationBarItem.Channels -> {
@@ -655,6 +716,7 @@ private fun HomeScaffold(
         floatingActionButton = {
             when (state.currentHomeNavigationBarItem) {
                 HomeNavigationBarItem.Channels -> Unit
+                HomeNavigationBarItem.Profile -> Unit
                 else -> if (state.displayActions) {
                 val isContactsTab = false
                 FloatingActionButton(
@@ -701,12 +763,7 @@ private fun HomeScaffold(
     BackHandler(enabled = showContactsOverlay) {
         showContactsOverlay = false
     }
-    AnimatedVisibility(
-        visible = showContactsOverlay,
-        enter = if (enableAnimations) fadeIn() else EnterTransition.None,
-        exit = if (enableAnimations) fadeOut() else ExitTransition.None,
-        label = "homeContactsOverlay",
-    ) {
+    if (showContactsOverlay) io.element.android.features.home.impl.components.SetkaFullScreenDialog(onDismiss = { showContactsOverlay = false }) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -737,6 +794,8 @@ private fun HomeScaffold(
                 ContactsContentView(
                     contacts = state.contacts,
                     suggestedUsers = suggestedUsers,
+                    phoneInvites = phoneInvites,
+                    onInvitePhone = { invite -> invitePhoneViaSms(context, invite.phone) },
                     onSuggestedUserClick = { user -> onUserProfileClick(user.userId) },
                     onSuggestedUserAdd = { user ->
                         coroutineScope.launch {
@@ -781,20 +840,7 @@ private fun HomeScaffold(
     BackHandler(enabled = showCreateContactDialog) {
         showCreateContactDialog = false
     }
-    AnimatedVisibility(
-        visible = showCreateContactDialog,
-        enter = if (enableAnimations) {
-            slideInVertically(initialOffsetY = { it }) + fadeIn()
-        } else {
-            fadeIn(animationSpec = tween(durationMillis = 120))
-        },
-        exit = if (enableAnimations) {
-            slideOutVertically(targetOffsetY = { it }) + fadeOut()
-        } else {
-            fadeOut(animationSpec = tween(durationMillis = 120))
-        },
-        label = "setkaAddContactOverlay",
-    ) {
+    if (showCreateContactDialog) io.element.android.features.home.impl.components.SetkaFullScreenDialog(onDismiss = { showCreateContactDialog = false }) {
         AddContactFullScreen(
             onDismiss = { showCreateContactDialog = false },
             onSearchUsers = onSearchUsers,
@@ -1107,37 +1153,155 @@ private fun HomeSetkaPlusPromoCard(
 
 @Composable
 private fun HomeBottomBar(
+    unreadChatsCount: Int,
     currentHomeNavigationBarItem: HomeNavigationBarItem,
     visibleItems: List<HomeNavigationBarItem>,
     containerColor: Color,
     contentColor: Color,
+    hazeState: dev.chrisbanes.haze.HazeState,
     onItemClick: (HomeNavigationBarItem) -> Unit,
+    onOpenContacts: () -> Unit,
+    onOpenSettings: () -> Unit,
+    onSearch: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    NavigationBar(
-        containerColor = containerColor,
-        contentColor = contentColor,
+    // Setka floating glass bar: a pill with the tabs and a separate round search button.
+    val accent = ElementTheme.colors.iconAccentPrimary
+    val inactive = contentColor.copy(alpha = 0.72f)
+    val glass = Modifier.hazeEffect(state = hazeState, style = HazeMaterials.thick())
+    // With the round search button next to the pill the tabs don't fit: let them scroll sideways.
+    val scrollableTabs = currentHomeNavigationBarItem != HomeNavigationBarItem.Chats
+    val tabsScroll = androidx.compose.foundation.rememberScrollState()
+    Row(
         modifier = modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        visibleItems.forEach { item ->
-            val isSelected = currentHomeNavigationBarItem == item
-            NavigationBarItem(
-                selected = isSelected,
-                onClick = {
-                    onItemClick(item)
-                },
-                icon = {
-                    NavigationBarIcon(
-                        imageVector = item.icon(isSelected),
-                    )
-                },
-                label = {
-                    NavigationBarText(
-                        text = stringResource(item.labelRes),
-                    )
-                }
+        Row(
+            modifier = Modifier
+                .weight(1f)
+                .clip(RoundedCornerShape(32.dp))
+                .then(glass)
+                .background(containerColor)
+                .then(if (scrollableTabs) Modifier.horizontalScroll(tabsScroll) else Modifier)
+                .padding(4.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            HomeBarPillItem(
+                icon = CompoundIcons.UserProfile(),
+                label = stringResource(R.string.screen_home_tab_contacts),
+                selected = false,
+                accent = accent,
+                inactive = inactive,
+                onClick = onOpenContacts,
+                modifier = if (scrollableTabs) Modifier.width(76.dp) else Modifier.weight(1f),
+            )
+            visibleItems.forEach { item ->
+                val isSelected = currentHomeNavigationBarItem == item
+                HomeBarPillItem(
+                    icon = item.icon(isSelected),
+                    label = stringResource(item.labelRes),
+                    selected = isSelected,
+                    accent = accent,
+                    inactive = inactive,
+                    onClick = { onItemClick(item) },
+                    modifier = if (scrollableTabs) Modifier.width(76.dp) else Modifier.weight(1f),
+                    badgeCount = if (item == HomeNavigationBarItem.Chats) unreadChatsCount else 0,
+                )
+            }
+        }
+        // On the main chats screen search lives in the top bar; the round button is for the other tabs.
+        if (currentHomeNavigationBarItem != HomeNavigationBarItem.Chats) Box(
+            modifier = Modifier
+                .size(56.dp)
+                .clip(CircleShape)
+                .then(glass)
+                .background(containerColor)
+                .clickable(onClick = onSearch),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = CompoundIcons.Search(),
+                contentDescription = stringResource(CommonStrings.action_search),
+                tint = contentColor,
+                modifier = Modifier.size(24.dp),
             )
         }
+    }
+}
+
+@Composable
+private fun HomeBarPillItem(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    selected: Boolean,
+    accent: Color,
+    inactive: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    badgeCount: Int = 0,
+) {
+    val background by androidx.compose.animation.animateColorAsState(
+        targetValue = if (selected) accent.copy(alpha = 0.16f) else Color.Transparent,
+        label = "barItemBg",
+    )
+    val tint by androidx.compose.animation.animateColorAsState(
+        targetValue = if (selected) accent else inactive,
+        label = "barItemTint",
+    )
+    val iconScale by androidx.compose.animation.core.animateFloatAsState(
+        targetValue = if (selected) 1.18f else 1f,
+        animationSpec = androidx.compose.animation.core.spring(
+            dampingRatio = androidx.compose.animation.core.Spring.DampingRatioMediumBouncy,
+            stiffness = androidx.compose.animation.core.Spring.StiffnessMedium,
+        ),
+        label = "barItemScale",
+    )
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(26.dp))
+            .background(background)
+            .clickable(onClick = onClick)
+            .padding(vertical = 7.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(contentAlignment = Alignment.TopEnd) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = tint,
+                modifier = Modifier.size(24.dp).graphicsLayer { scaleX = iconScale; scaleY = iconScale },
+            )
+            if (badgeCount > 0) {
+                androidx.compose.material3.Text(
+                    text = if (badgeCount > 99) "99+" else badgeCount.toString(),
+                    color = Color.White,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .offset(x = 10.dp, y = (-5).dp)
+                        .defaultMinSize(minWidth = 16.dp, minHeight = 16.dp)
+                        .clip(CircleShape)
+                        .background(Color(0xFFE5282E))
+                        .padding(horizontal = 4.dp),
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                )
+            }
+        }
+        androidx.compose.material3.Text(
+            text = label,
+            color = tint,
+            fontSize = 11.sp,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+            maxLines = 1,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+        )
     }
 }
 
@@ -1385,7 +1549,9 @@ private fun EditContactFullScreen(
 private suspend fun loadPhonebookSuggestions(
     context: Context,
     onSearchUsers: suspend (String) -> List<MatrixUser>,
-): ImmutableList<MatrixUser> = withContext(Dispatchers.IO) {
+    nameSink: MutableMap<String, String> = HashMap(),
+): Pair<ImmutableList<MatrixUser>, ImmutableList<io.element.android.features.home.impl.components.PhoneInvite>> = withContext(Dispatchers.IO) {
+    val named = readPhonebookNamedPhones(context = context, limit = 80)
     val (phones, emails) = readPhonebookPhonesAndEmails(context = context, limit = 160)
     val queries = (phones.take(40) + emails.take(30))
         .map { it.trim() }
@@ -1400,7 +1566,50 @@ private suspend fun loadPhonebookSuggestions(
         }
     }
 
-    results.distinctBy { it.userId.value }.toImmutableList()
+    val matchedAll = LinkedHashMap<String, MatrixUser>()
+    results.forEach { matchedAll.putIfAbsent(it.userId.value, it) }
+    val invites = ArrayList<io.element.android.features.home.impl.components.PhoneInvite>()
+    for (entry in named.take(150)) {
+        val found = runCatching { onSearchUsers(entry.phone) }.getOrDefault(emptyList())
+        val user = found.firstOrNull()
+        if (user != null) {
+            matchedAll.putIfAbsent(user.userId.value, user)
+            if (entry.name.isNotBlank() && entry.name != entry.phone) nameSink.putIfAbsent(user.userId.value, entry.name)
+        } else invites.add(entry)
+    }
+    val matched = matchedAll.values.toList()
+    matched.toImmutableList() to invites.take(50).toImmutableList()
+}
+
+private fun readPhonebookNamedPhones(
+    context: Context,
+    limit: Int,
+): List<io.element.android.features.home.impl.components.PhoneInvite> {
+    if (ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
+        return emptyList()
+    }
+    val result = LinkedHashMap<String, io.element.android.features.home.impl.components.PhoneInvite>()
+    runCatching {
+        context.contentResolver.query(
+            ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+            arrayOf(
+                ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
+                ContactsContract.CommonDataKinds.Phone.NUMBER,
+            ),
+            null,
+            null,
+            ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME + " COLLATE NOCASE ASC",
+        )?.use { cursor ->
+            val nameIdx = cursor.getColumnIndex(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME)
+            val numIdx = cursor.getColumnIndex(ContactsContract.CommonDataKinds.Phone.NUMBER)
+            while (cursor.moveToNext() && result.size < limit) {
+                val phone = normalizePhone(cursor.getString(numIdx) ?: continue) ?: continue
+                val name = cursor.getString(nameIdx)?.takeIf { it.isNotBlank() } ?: phone
+                result.putIfAbsent(phone, io.element.android.features.home.impl.components.PhoneInvite(name, phone))
+            }
+        }
+    }
+    return result.values.toList()
 }
 
 private fun readPhonebookPhonesAndEmails(
@@ -1481,12 +1690,16 @@ private fun normalizePhone(raw: String): String? {
 private fun decorateRoomListStateWithContacts(
     source: RoomListState,
     contactNamesByRoomId: Map<String, String>,
+    contactNamesByUserId: Map<String, String> = emptyMap(),
 ): RoomListState {
     val decoratedContentState = when (val content = source.contentState) {
         is RoomListContentState.Rooms -> {
             content.copy(
                 summaries = content.summaries.map { summary ->
-                    summary.withContactName(contactNamesByRoomId[summary.roomId.value])
+                    summary.withContactName(
+                        contactNamesByRoomId[summary.roomId.value]
+                            ?: summary.heroes.firstOrNull()?.id?.let { contactNamesByUserId[it] }
+                    )
                 }.toImmutableList()
             )
         }
@@ -1565,4 +1778,15 @@ internal fun HomeViewA11yPreview() = ElementPreview {
         acceptDeclineInviteView = {},
         leaveRoomView = {}
     )
+}
+
+private fun invitePhoneViaSms(context: Context, phone: String) {
+    val intent = android.content.Intent(
+        android.content.Intent.ACTION_SENDTO,
+        android.net.Uri.parse("smsto:" + android.net.Uri.encode(phone)),
+    ).apply {
+        putExtra("sms_body", "Привет! Я в Сетке — присоединяйся: https://setka-matrix.ru")
+        addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+    runCatching { context.startActivity(intent) }
 }

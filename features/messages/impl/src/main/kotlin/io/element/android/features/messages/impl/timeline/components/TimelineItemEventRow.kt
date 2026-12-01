@@ -165,13 +165,20 @@ fun TimelineItemEventRow(
         // Only pass down a custom clickable lambda if the content can be clicked separately
         val isVideoNoteEvent = (event.content as? TimelineItemVideoContent)?.isVideoNote == true
         // Video notes play inline in the timeline; never open the full-screen media viewer.
-        val onContentClick = if (isVideoNoteEvent) null else onEventClick.takeUnless { event.isWholeContentClickable }
+        val selection = LocalSetkaMessageSelection.current
+        val onContentClick: (() -> Unit)? = if (selection?.active == true) {
+            { selection.toggle(event) }
+        } else if (isVideoNoteEvent) {
+            null
+        } else {
+            onEventClick.takeUnless { event.isWholeContentClickable }
+        }
 
         TimelineItemEventContentView(
             content = event.content,
             hideMediaContent = timelineProtectionState.hideMediaContent(event.eventId),
             onContentClick = onContentClick,
-            onLongClick = onLongClick,
+            onLongClick = { selection?.toggle(event) ?: onLongClick() },
             onShowContentClick = { timelineProtectionState.eventSink(TimelineProtectionEvent.ShowContent(event.eventId)) },
             onLinkClick = onLinkClick,
             onLinkLongClick = onLinkLongClick,
@@ -207,7 +214,24 @@ fun TimelineItemEventRow(
         inReplyToClick(inReplyToEventId)
     }
 
-    Column(modifier = modifier.fillMaxWidth()) {
+    val rowSelection = LocalSetkaMessageSelection.current
+    val rowSelected = rowSelection?.isSelected(event) == true
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .then(
+                if (rowSelection?.active == true) {
+                    // While selecting, a tap anywhere on the row (not only on the bubble) toggles the message.
+                    Modifier.clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                    ) { rowSelection.toggle(event) }
+                } else {
+                    Modifier
+                }
+            )
+            .background(if (rowSelected) ElementTheme.colors.iconAccentPrimary.copy(alpha = 0.18f) else androidx.compose.ui.graphics.Color.Transparent),
+    ) {
         if (event.groupPosition.isNew()) {
             Spacer(modifier = Modifier.height(16.dp))
         } else {
@@ -319,17 +343,7 @@ fun TimelineItemEventRow(
             }
         }
 
-        // Read receipts / Send state
-        TimelineItemReadReceiptView(
-            state = ReadReceiptViewState(
-                sendState = event.localSendState,
-                isLastOutgoingMessage = isLastOutgoingMessage,
-                receipts = event.readReceiptState.receipts,
-            ),
-            renderReadReceipts = renderReadReceipts,
-            onReadReceiptsClick = { onReadReceiptClick(event) },
-            modifier = Modifier.padding(top = 4.dp)
-        )
+        // Setka: ticks live inside the bubble (TimelineEventTimestampView).
     }
 }
 
@@ -452,6 +466,8 @@ private fun TimelineItemEventRowContent(
     modifier: Modifier = Modifier,
     eventContentView: @Composable (Modifier, (ContentAvoidingLayoutData) -> Unit) -> Unit,
 ) {
+    val fastReactionEmoji = LocalSetkaCustomization.current.fastReactionEmoji
+    val bubbleSelection = LocalSetkaMessageSelection.current
     fun ConstrainScope.linkStartOrEnd(event: TimelineItem.Event) = if (event.isMine) {
         end.linkTo(parent.end)
     } else {
@@ -541,8 +557,20 @@ private fun TimelineItemEventRowContent(
                 modifier = messageModifier,
                 state = bubbleState,
                 interactionSource = interactionSource,
-                onClick = onContentClick,
-                onLongClick = onLongClick,
+                // Setka: tap on a text message opens the quick actions menu, double tap sends the fast reaction.
+                onClick = if (bubbleSelection?.active == true) {
+                    { bubbleSelection.toggle(event) }
+                } else if (event.content is io.element.android.features.messages.impl.timeline.model.event.TimelineItemTextBasedContent) {
+                    onLongClick
+                } else {
+                    onContentClick
+                },
+                onLongClick = { bubbleSelection?.toggle(event) ?: onLongClick() },
+                onDoubleClick = if (event.localSendState == null) {
+                    { onReactionClick(fastReactionEmoji) }
+                } else {
+                    null
+                },
             ) {
                 MessageEventBubbleContent(
                     event = event,

@@ -23,6 +23,7 @@ data class LegacyGalleryPickerState(
     val mediaItems: ImmutableList<LegacyGalleryItem>,
     val selectedMediaIds: ImmutableSet<Long>,
     val maxSelectionCount: Int,
+    val stickerPacks: List<io.element.android.features.messages.impl.messagecomposer.setka.SetkaStickerPack> = emptyList(),
     val eventSink: (LegacyGalleryPickerEvent) -> Unit,
 ) {
     val selectedCount: Int
@@ -45,6 +46,7 @@ data class LegacyGalleryItem(
     val mimeType: String,
     val isVideo: Boolean,
     val durationMillis: Long?,
+    val bucket: String? = null,
 )
 
 sealed interface LegacyGalleryPickerEvent {
@@ -52,6 +54,7 @@ sealed interface LegacyGalleryPickerEvent {
     data object RequestPermissions : LegacyGalleryPickerEvent
     data class SelectFilter(val filter: LegacyGalleryFilter) : LegacyGalleryPickerEvent
     data class ToggleMediaSelection(val item: LegacyGalleryItem) : LegacyGalleryPickerEvent
+    data class ReplaceSelectedUri(val item: LegacyGalleryItem, val newUri: Uri) : LegacyGalleryPickerEvent
     data object ConfirmSelection : LegacyGalleryPickerEvent
 }
 

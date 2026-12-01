@@ -277,6 +277,7 @@ class HomeFlowNode(
                 onRoomClick = ::navigateToRoom,
                 onUserProfileClick = callback::navigateToUserProfile,
                 onSettingsClick = callback::navigateToSettings,
+                onEditProfileClick = callback::navigateToEditProfile,
                 onStartChatClick = callback::navigateToCreateRoom,
                 onCreateChannelClick = callback::navigateToCreateChannel,
                 onJoinPublicChannelClick = ::navigateToPublicChannel,

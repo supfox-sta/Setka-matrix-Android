@@ -19,6 +19,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.PreviewParameter
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.background
 import androidx.compose.ui.unit.dp
 import io.element.android.compound.theme.ElementTheme
 import io.element.android.compound.tokens.generated.CompoundIcons
@@ -88,6 +91,7 @@ fun PreferencesRootView(
                 onOpenUserProfile(state.myUser)
             },
             user = state.myUser,
+            backgroundMxc = state.myBackgroundMxc,
         )
         if (state.isMultiAccountEnabled) {
             MultiAccountSection(
@@ -163,7 +167,7 @@ private fun ColumnScope.MultiAccountSection(
         HorizontalDivider()
     }
     ListItem(
-        leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.Plus())),
+        leadingContent = setkaColoredIcon(CompoundIcons.Plus(), androidx.compose.ui.graphics.Color(0xFF3B9CFF)),
         headlineContent = {
             Text(stringResource(CommonStrings.common_add_another_account))
         },
@@ -185,25 +189,29 @@ private fun ColumnScope.ManageAppSection(
 ) {
     ListItem(
         headlineContent = { Text(stringResource(id = R.string.screen_notification_settings_title)) },
-        leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.Notifications())),
+        supportingContent = { Text("Звуки, звонки, счётчик сообщений") },
+        leadingContent = setkaColoredIcon(CompoundIcons.Notifications(), androidx.compose.ui.graphics.Color(0xFFFF8A3D)),
         onClick = onOpenNotificationSettings,
     )
     ListItem(
         headlineContent = { Text(stringResource(id = CommonStrings.common_screen_lock)) },
-        leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.Lock())),
+        supportingContent = { Text("Код-пароль и биометрия") },
+        leadingContent = setkaColoredIcon(CompoundIcons.Lock(), androidx.compose.ui.graphics.Color(0xFF34C759)),
         onClick = onOpenLockScreenSettings,
     )
     if (state.showSecureBackup) {
         ListItem(
             headlineContent = { Text(stringResource(id = CommonStrings.common_encryption)) },
-            leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.Key())),
+            supportingContent = { Text("Ключи и резервная копия") },
+            leadingContent = setkaColoredIcon(CompoundIcons.Key(), androidx.compose.ui.graphics.Color(0xFFE5282E)),
             trailingContent = ListItemContent.Badge.takeIf { state.showSecureBackupBadge },
             onClick = onSecureBackupClick,
         )
     }
     ListItem(
         headlineContent = { Text(stringResource(id = R.string.screen_storage_settings_title)) },
-        leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.Chart())),
+        supportingContent = { Text("Кэш и загрузка медиафайлов") },
+        leadingContent = setkaColoredIcon(CompoundIcons.Chart(), androidx.compose.ui.graphics.Color(0xFFAF52DE)),
         onClick = onOpenStorageSettings,
     )
 }
@@ -219,15 +227,16 @@ private fun ColumnScope.ManageAccountSection(
     if (state.showLinkNewDevice) {
         ListItem(
             headlineContent = { Text(stringResource(id = CommonStrings.common_link_new_device)) },
-            leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.Devices())),
+            leadingContent = setkaColoredIcon(CompoundIcons.Devices(), androidx.compose.ui.graphics.Color(0xFF00B3A4)),
             onClick = onLinkNewDeviceClick,
         )
     }
     state.accountManagementUrl?.let { url ->
         ListItem(
             headlineContent = { Text(stringResource(id = CommonStrings.action_manage_account)) },
-            leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.UserProfile())),
-            trailingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.PopOut())),
+            supportingContent = { Text("Имя, почта, пароль") },
+            leadingContent = setkaColoredIcon(CompoundIcons.UserProfile(), androidx.compose.ui.graphics.Color(0xFFFFB300)),
+            trailingContent = setkaColoredIcon(CompoundIcons.PopOut(), androidx.compose.ui.graphics.Color(0xFF5E5CE6)),
             onClick = { onManageAccountClick(url) },
         )
     }
@@ -235,8 +244,9 @@ private fun ColumnScope.ManageAccountSection(
     state.devicesManagementUrl?.let { url ->
         ListItem(
             headlineContent = { Text(stringResource(id = CommonStrings.action_manage_devices)) },
-            leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.Devices())),
-            trailingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.PopOut())),
+            supportingContent = { Text("Активные сеансы") },
+            leadingContent = setkaColoredIcon(CompoundIcons.Devices(), androidx.compose.ui.graphics.Color(0xFF3B9CFF)),
+            trailingContent = setkaColoredIcon(CompoundIcons.PopOut(), androidx.compose.ui.graphics.Color(0xFFFF8A3D)),
             onClick = { onManageAccountClick(url) },
         )
     }
@@ -244,7 +254,8 @@ private fun ColumnScope.ManageAccountSection(
     if (state.showBlockedUsersItem) {
         ListItem(
             headlineContent = { Text(stringResource(id = CommonStrings.common_blocked_users)) },
-            leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.Block())),
+            supportingContent = { Text("Список заблокированных") },
+            leadingContent = setkaColoredIcon(CompoundIcons.Block(), androidx.compose.ui.graphics.Color(0xFFE5282E)),
             onClick = onOpenBlockedUsers,
         )
     }
@@ -252,7 +263,7 @@ private fun ColumnScope.ManageAccountSection(
     ListItem(
         headlineContent = { Text(text = stringResource(R.string.screen_preferences_contacts_privacy_title)) },
         supportingContent = { Text(text = stringResource(R.string.screen_preferences_contacts_privacy_subtitle)) },
-        leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.UserProfile())),
+        leadingContent = setkaColoredIcon(CompoundIcons.UserProfile(), androidx.compose.ui.graphics.Color(0xFFE5282E)),
         onClick = onOpenContactsAndPrivacy,
     )
 
@@ -274,59 +285,61 @@ private fun ColumnScope.GeneralSection(
 ) {
     ListItem(
         headlineContent = { Text(stringResource(id = CommonStrings.common_about)) },
-        leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.Info())),
+        supportingContent = { Text("Версия и лицензии") },
+        leadingContent = setkaColoredIcon(CompoundIcons.Info(), androidx.compose.ui.graphics.Color(0xFFAF52DE)),
         onClick = onOpenAbout,
     )
     if (state.canReportBug) {
         ListItem(
             headlineContent = { Text(stringResource(id = CommonStrings.common_report_a_problem)) },
-            leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.ChatProblem())),
+            leadingContent = setkaColoredIcon(CompoundIcons.ChatProblem(), androidx.compose.ui.graphics.Color(0xFF00B3A4)),
             onClick = onOpenRageShake
         )
     }
     if (state.showAnalyticsSettings) {
         ListItem(
             headlineContent = { Text(stringResource(id = CommonStrings.common_analytics)) },
-            leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.Chart())),
+            leadingContent = setkaColoredIcon(CompoundIcons.Chart(), androidx.compose.ui.graphics.Color(0xFFFFB300)),
             onClick = onOpenAnalytics,
         )
     }
     ListItem(
         headlineContent = { Text(stringResource(id = CommonStrings.common_advanced_settings)) },
-        leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.Settings())),
+        supportingContent = { Text("Дополнительные параметры") },
+        leadingContent = setkaColoredIcon(CompoundIcons.Settings(), androidx.compose.ui.graphics.Color(0xFF5E5CE6)),
         onClick = onOpenAdvancedSettings,
     )
     ListItem(
         headlineContent = { Text(stringResource(id = R.string.screen_preferences_customization_title)) },
         supportingContent = { Text(stringResource(id = R.string.screen_preferences_customization_description)) },
-        leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.Settings())),
+        leadingContent = setkaColoredIcon(CompoundIcons.Settings(), androidx.compose.ui.graphics.Color(0xFF3B9CFF)),
         onClick = onOpenCustomization,
     )
     ListItem(
         headlineContent = { Text(stringResource(id = R.string.screen_preferences_call_settings_title)) },
         supportingContent = { Text(stringResource(id = R.string.screen_preferences_call_settings_description)) },
-        leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.VideoCall())),
+        leadingContent = setkaColoredIcon(CompoundIcons.VideoCall(), androidx.compose.ui.graphics.Color(0xFFFF8A3D)),
         onClick = onOpenCallSettings,
     )
 
     if (state.showLabsItem) {
         ListItem(
             headlineContent = { Text(stringResource(id = R.string.screen_labs_title)) },
-            leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.Labs())),
+            leadingContent = setkaColoredIcon(CompoundIcons.Labs(), androidx.compose.ui.graphics.Color(0xFF34C759)),
             onClick = onOpenLabs,
         )
     }
 
     ListItem(
         headlineContent = { Text(stringResource(id = CommonStrings.action_signout)) },
-        leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.SignOut())),
+        leadingContent = setkaColoredIcon(CompoundIcons.SignOut(), androidx.compose.ui.graphics.Color(0xFFE5282E)),
         style = ListItemStyle.Destructive,
         onClick = onSignOutClick,
     )
     if (state.canDeactivateAccount) {
         ListItem(
             headlineContent = { Text(stringResource(id = CommonStrings.action_deactivate_account)) },
-            leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.Warning())),
+            leadingContent = setkaColoredIcon(CompoundIcons.Warning(), androidx.compose.ui.graphics.Color(0xFFE5282E)),
             style = ListItemStyle.Destructive,
             onClick = onDeactivateClick,
         )
@@ -369,7 +382,7 @@ private fun ColumnScope.Footer(
 private fun DeveloperPreferencesView(onOpenDeveloperSettings: () -> Unit) {
     ListItem(
         headlineContent = { Text(stringResource(id = CommonStrings.common_developer_options)) },
-        leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.Code())),
+        leadingContent = setkaColoredIcon(CompoundIcons.Code(), androidx.compose.ui.graphics.Color(0xFF00B3A4)),
         onClick = onOpenDeveloperSettings
     )
 }
@@ -422,6 +435,28 @@ internal fun MultiAccountSectionPreview() = ElementPreview {
                 otherSessions = aMatrixUserList(),
             ),
             onAddAccountClick = {},
+        )
+    }
+}
+
+
+/** Coloured rounded-square settings icon: white glyph on a colour tile. */
+private fun setkaColoredIcon(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    color: androidx.compose.ui.graphics.Color,
+): ListItemContent = ListItemContent.Custom {
+    androidx.compose.foundation.layout.Box(
+        modifier = androidx.compose.ui.Modifier
+            .size(34.dp)
+            .clip(androidx.compose.foundation.shape.RoundedCornerShape(9.dp))
+            .background(color),
+        contentAlignment = androidx.compose.ui.Alignment.Center,
+    ) {
+        androidx.compose.material3.Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = androidx.compose.ui.graphics.Color.White,
+            modifier = androidx.compose.ui.Modifier.size(20.dp),
         )
     }
 }

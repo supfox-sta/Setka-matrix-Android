@@ -15,6 +15,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.runtime.remember
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -66,6 +71,7 @@ fun SetkaPackEditorDialog(
     onSharePack: (String) -> Unit,
     onDeletePack: (String, String) -> Unit,
     onDeleteSticker: (String, String) -> Unit,
+    onSetEmoji: (String, String, String) -> Unit = { _, _, _ -> },
     modifier: Modifier = Modifier,
 ) {
     val currentPack = state.stickerPacks.firstOrNull { it.id == editorState.packId }
@@ -74,95 +80,109 @@ fun SetkaPackEditorDialog(
         mutableStateOf(editorState.initialName)
     }
     var didAttemptSave by rememberSaveable(editorState.packId) { mutableStateOf(false) }
+    var renaming by rememberSaveable(editorState.packId) { mutableStateOf(currentPack == null) }
+    var menuOpen by rememberSaveable(editorState.packId) { mutableStateOf(false) }
+    val accent = ElementTheme.colors.iconAccentPrimary
 
-    BasicAlertDialog(
+    // Telegram-like full-screen pack editor: title + menu, square sticker grid with a "..." badge, big "Готово".
+    androidx.compose.ui.window.Dialog(
         onDismissRequest = onDismiss,
-        modifier = modifier,
+        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) {
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(28.dp),
-            color = ElementTheme.colors.bgCanvasDefault,
-            shadowElevation = 12.dp,
+        Column(
+            modifier = modifier
+                .fillMaxSize()
+                .background(ElementTheme.colors.bgCanvasDefault)
+                .statusBarsPadding()
+                .navigationBarsPadding(),
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(start = 8.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = stringResource(
-                            if (currentPack == null) {
-                                R.string.screen_room_setka_create_pack_title
-                            } else {
-                                R.string.screen_room_setka_edit_pack_title
-                            }
-                        ),
-                        style = ElementTheme.typography.fontHeadingMdBold,
+                IconButton(onClick = onDismiss) {
+                    Icon(imageVector = CompoundIcons.Close(), contentDescription = stringResource(CommonStrings.action_close))
+                }
+                if (renaming) {
+                    androidx.compose.material3.TextField(
+                        value = packName,
+                        onValueChange = { packName = it },
+                        singleLine = true,
+                        isError = didAttemptSave && packName.isBlank(),
+                        placeholder = { Text(stringResource(R.string.screen_room_setka_pack_name_placeholder)) },
                         modifier = Modifier.weight(1f),
+                        colors = androidx.compose.material3.TextFieldDefaults.colors(
+                            focusedContainerColor = Color.Transparent,
+                            unfocusedContainerColor = Color.Transparent,
+                            focusedIndicatorColor = accent,
+                            unfocusedIndicatorColor = Color.Transparent,
+                        ),
                     )
-                    IconButton(onClick = onDismiss) {
-                        Icon(
-                            imageVector = CompoundIcons.Close(),
-                            contentDescription = stringResource(CommonStrings.action_close),
-                        )
+                } else {
+                    Text(
+                        text = packName,
+                        style = ElementTheme.typography.fontHeadingMdBold,
+                        maxLines = 1,
+                        modifier = Modifier.weight(1f).padding(start = 4.dp),
+                    )
+                }
+                if (currentPack != null) {
+                    Box {
+                        IconButton(onClick = { menuOpen = true }) {
+                            Icon(imageVector = CompoundIcons.OverflowVertical(), contentDescription = null)
+                        }
+                        androidx.compose.material3.DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                            androidx.compose.material3.DropdownMenuItem(
+                                text = { Text(stringResource(CommonStrings.action_share)) },
+                                leadingIcon = { Icon(CompoundIcons.ShareAndroid(), null, tint = ElementTheme.colors.iconSecondary) },
+                                onClick = { menuOpen = false; onSharePack(currentPack.id) },
+                            )
+                            androidx.compose.material3.DropdownMenuItem(
+                                text = { Text("Изменить имя") },
+                                leadingIcon = { Icon(CompoundIcons.Edit(), null, tint = ElementTheme.colors.iconSecondary) },
+                                onClick = { menuOpen = false; renaming = true },
+                            )
+                            androidx.compose.material3.DropdownMenuItem(
+                                text = { Text("Удалить", color = ElementTheme.colors.textCriticalPrimary) },
+                                leadingIcon = { Icon(CompoundIcons.Delete(), null, tint = ElementTheme.colors.iconCriticalPrimary) },
+                                onClick = { menuOpen = false; onDeletePack(currentPack.id, currentPack.name) },
+                            )
+                        }
                     }
                 }
+            }
 
-                FilledTextField(
-                    value = packName,
-                    onValueChange = { packName = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    label = {
-                        Text(text = stringResource(R.string.screen_room_setka_pack_name_placeholder))
-                    },
-                    isError = didAttemptSave && packName.isBlank(),
+            state.errorMessage?.let { errorMessage ->
+                Text(
+                    text = errorMessage,
+                    style = ElementTheme.typography.fontBodyMdRegular,
+                    color = ElementTheme.colors.textCriticalPrimary,
+                    modifier = Modifier
+                        .padding(horizontal = 12.dp, vertical = 4.dp)
+                        .fillMaxWidth()
+                        .clip(MaterialTheme.shapes.medium)
+                        .background(ElementTheme.colors.bgCriticalSubtle)
+                        .padding(12.dp),
                 )
+            }
 
-                state.errorMessage?.let { errorMessage ->
-                    Text(
-                        text = errorMessage,
-                        style = ElementTheme.typography.fontBodyMdRegular,
-                        color = ElementTheme.colors.textCriticalPrimary,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(MaterialTheme.shapes.medium)
-                            .background(ElementTheme.colors.bgCriticalSubtle)
-                            .padding(12.dp),
-                    )
-                }
-
+            Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                 if (currentPack == null) {
-                    EmptyPackEditorState(
-                        text = stringResource(R.string.screen_room_setka_pack_editor_empty_new),
-                    )
-                } else if (currentPack.stickers.isEmpty()) {
-                    EmptyPackEditorState(
-                        text = stringResource(R.string.screen_room_setka_pack_editor_empty_existing),
-                    )
-                }
-
-                if (currentPack != null) {
+                    EmptyPackEditorState(text = stringResource(R.string.screen_room_setka_pack_editor_empty_new))
+                } else {
                     LazyVerticalGrid(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(max = 320.dp),
-                        columns = GridCells.Adaptive(minSize = 74.dp),
-                        contentPadding = PaddingValues(bottom = 4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.fillMaxSize(),
+                        columns = GridCells.Fixed(5),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         items(currentPack.stickers, key = { it.id }) { sticker ->
                             EditablePackItem(
                                 sticker = sticker,
                                 isDeleting = state.deletingStickerKey == "${currentPack.id}:${sticker.id}",
                                 onDelete = { onDeleteSticker(currentPack.id, sticker.id) },
+                                onSetEmoji = { emoji -> onSetEmoji(currentPack.id, sticker.id, emoji) },
                             )
                         }
                         item(key = "add-pack-media") {
@@ -173,46 +193,26 @@ fun SetkaPackEditorDialog(
                         }
                     }
                 }
+            }
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    if (currentPack != null) {
-                        OutlinedButton(
-                            modifier = Modifier.weight(1f),
-                            onClick = { onDeletePack(currentPack.id, currentPack.name) },
-                            enabled = !isBusy,
-                        ) {
-                            Text(stringResource(R.string.screen_room_setka_delete_pack))
-                        }
-                        OutlinedButton(
-                            modifier = Modifier.weight(1f),
-                            onClick = { onSharePack(currentPack.id) },
-                            enabled = !isBusy,
-                        ) {
-                            Text(stringResource(CommonStrings.action_share))
-                        }
+            Box(
+                modifier = Modifier
+                    .padding(horizontal = 16.dp, vertical = 12.dp)
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(26.dp))
+                    .background(if (!isBusy && packName.isNotBlank()) accent else accent.copy(alpha = 0.4f))
+                    .clickable(enabled = !isBusy) {
+                        didAttemptSave = true
+                        if (packName.isNotBlank()) onSave(packName)
                     }
-                    FilledTonalButton(
-                        modifier = Modifier.weight(1f),
-                        onClick = {
-                            didAttemptSave = true
-                            if (packName.isNotBlank()) onSave(packName)
-                        },
-                        enabled = !isBusy && packName.isNotBlank(),
-                    ) {
-                        Text(
-                            text = stringResource(
-                                if (currentPack == null) {
-                                    R.string.screen_room_setka_create_pack_button
-                                } else {
-                                    R.string.screen_room_setka_done_button
-                                }
-                            )
-                        )
-                    }
-                }
+                    .padding(vertical = 16.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = if (currentPack == null) "Создать" else "Готово",
+                    color = Color.White,
+                    style = ElementTheme.typography.fontBodyLgMedium,
+                )
             }
         }
     }
@@ -244,35 +244,80 @@ private fun EditablePackItem(
     sticker: SetkaSticker,
     isDeleting: Boolean,
     onDelete: () -> Unit,
+    onSetEmoji: (String) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
+    var menu by remember { mutableStateOf(false) }
+    var emojiDialog by remember { mutableStateOf(false) }
+    var emojiText by remember(sticker.emoji) { mutableStateOf(sticker.emoji.orEmpty()) }
+    if (emojiDialog) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { emojiDialog = false },
+            title = { Text("Смайлик стикера") },
+            text = {
+                androidx.compose.material3.TextField(
+                    value = emojiText,
+                    onValueChange = { emojiText = it.take(16) },
+                    singleLine = true,
+                    placeholder = { Text("😀") },
+                )
+            },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = { emojiDialog = false; onSetEmoji(emojiText) }) {
+                    Text("Сохранить")
+                }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(onClick = { emojiDialog = false }) { Text("Отмена") }
+            },
+        )
+    }
     Box(
-        modifier = Modifier
-            .clip(MaterialTheme.shapes.medium)
+        modifier = modifier
+            .aspectRatio(1f)
+            .clip(RoundedCornerShape(12.dp))
             .background(ElementTheme.colors.bgSubtleSecondary)
-            .padding(6.dp)
     ) {
         AsyncImage(
             model = MediaRequestData(MediaSource(sticker.mxcUrl), MediaRequestData.Kind.Content),
             contentDescription = sticker.name,
-            modifier = Modifier
-                .fillMaxWidth()
-                .aspectRatio(1f),
+            modifier = Modifier.fillMaxSize(),
             contentScale = ContentScale.Crop,
         )
-        IconButton(
-            onClick = onDelete,
+        Box(
             modifier = Modifier
                 .align(Alignment.TopEnd)
-                .size(28.dp)
-                .background(
-                    color = if (isDeleting) ElementTheme.colors.bgSubtlePrimary else Color.Black.copy(alpha = 0.48f),
-                    shape = MaterialTheme.shapes.medium,
-                )
+                .padding(4.dp)
+                .size(24.dp)
+                .clip(CircleShape)
+                .background(Color.Black.copy(alpha = if (isDeleting) 0.25f else 0.5f))
+                .clickable { menu = true },
+            contentAlignment = Alignment.Center,
         ) {
-            Icon(
-                imageVector = CompoundIcons.Close(),
-                contentDescription = stringResource(R.string.screen_room_setka_delete_pack),
-                tint = Color.White,
+            Text(text = "•••", color = Color.White, style = ElementTheme.typography.fontBodyXsMedium)
+        }
+        if (!sticker.emoji.isNullOrBlank()) {
+            Text(
+                text = sticker.emoji,
+                style = ElementTheme.typography.fontBodyMdRegular,
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(4.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(Color.Black.copy(alpha = 0.45f))
+                    .padding(horizontal = 4.dp),
+            )
+        }
+        androidx.compose.material3.DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+            androidx.compose.material3.DropdownMenuItem(
+                text = { Text("Привязать смайлик") },
+                leadingIcon = { Icon(CompoundIcons.ReactionAdd(), null, tint = ElementTheme.colors.iconSecondary) },
+                onClick = { menu = false; emojiDialog = true },
+            )
+            androidx.compose.material3.DropdownMenuItem(
+                text = { Text("Удалить", color = ElementTheme.colors.textCriticalPrimary) },
+                leadingIcon = { Icon(CompoundIcons.Delete(), null, tint = ElementTheme.colors.iconCriticalPrimary) },
+                onClick = { menu = false; onDelete() },
             )
         }
     }
@@ -285,24 +330,15 @@ private fun AddPackMediaTile(
 ) {
     Box(
         modifier = Modifier
-            .clip(MaterialTheme.shapes.medium)
+            .aspectRatio(1f)
+            .clip(CircleShape)
             .background(ElementTheme.colors.bgSubtleSecondary.copy(alpha = 0.56f))
-            .then(if (enabled) Modifier.clickable(onClick = onClick) else Modifier)
-            .padding(6.dp),
+            .then(if (enabled) Modifier.clickable(onClick = onClick) else Modifier),
         contentAlignment = Alignment.Center,
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .aspectRatio(1f)
-                .clip(MaterialTheme.shapes.medium)
-                .background(ElementTheme.colors.bgCanvasDefault.copy(alpha = 0.42f)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = CompoundIcons.Plus(),
-                contentDescription = null,
-            )
-        }
+        Icon(
+            imageVector = CompoundIcons.Plus(),
+            contentDescription = null,
+        )
     }
 }

@@ -35,6 +35,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -127,6 +128,7 @@ fun RoomDetailsView(
 ) {
     val snackbarHostState = rememberSnackbarHostState(snackbarMessage = state.snackbarMessage)
     var showWallpaperMenu by remember { mutableStateOf(false) }
+    var showContactEditor by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val customWallpaperPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument(),
@@ -142,12 +144,26 @@ fun RoomDetailsView(
             }
         }
     )
+    if (showContactEditor) {
+        RoomContactEditor(
+            roomId = state.roomId.value,
+            avatarUrl = state.roomAvatarUrl,
+            initialName = state.roomName,
+            initialPhone = state.contactPhone,
+            initialEmail = state.contactEmail,
+            isEdit = state.isInContacts,
+            onSave = { name, email, phone -> state.eventSink(RoomDetailsEvent.SaveContact(name, email, phone)) },
+            onDismiss = { showContactEditor = false },
+        )
+    }
     Scaffold(
         modifier = modifier,
         topBar = {
             RoomDetailsTopBar(
                 goBack = goBack,
                 showEdit = state.canEdit && !state.isSetkaChannel,
+                showEditContact = state.canToggleContact && state.isInContacts && !state.isSetkaChannel,
+                onEditContact = { showContactEditor = true },
                 onActionClick = onActionClick
             )
         },
@@ -251,7 +267,9 @@ fun RoomDetailsView(
                 if (state.canToggleContact) {
                     ContactItem(
                         isInContacts = state.isInContacts,
-                        onClick = { state.eventSink(RoomDetailsEvent.ToggleContact) }
+                        onClick = {
+                            if (state.isInContacts) state.eventSink(RoomDetailsEvent.ToggleContact) else showContactEditor = true
+                        }
                     )
                 }
 
@@ -350,9 +368,38 @@ fun RoomDetailsView(
                         openPollHistory = openPollHistory
                     )
                 }
-                MediaGalleryItem(
-                    onClick = openMediaGallery
-                )
+            }
+            // Telegram-like shared content tabs: both open the room media browser (media / files).
+            androidx.compose.foundation.layout.Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
+            ) {
+                listOf(
+                    CompoundIcons.Image() to "Медиа",
+                    CompoundIcons.Attachment() to "Файлы",
+                ).forEach { (icon, label) ->
+                    androidx.compose.foundation.layout.Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .androidx_clipTile()
+                            .androidx_clickableTile(openMediaGallery)
+                            .padding(vertical = 14.dp),
+                        horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
+                    ) {
+                        Icon(
+                            imageVector = icon,
+                            contentDescription = null,
+                            tint = ElementTheme.colors.iconAccentPrimary,
+                        )
+                        Text(
+                            text = label,
+                            color = ElementTheme.colors.textPrimary,
+                            modifier = Modifier.padding(top = 4.dp),
+                        )
+                    }
+                }
             }
 
             if (state.roomType is RoomDetailsType.Dm && state.roomMemberDetailsState != null) {
@@ -397,6 +444,8 @@ private fun RoomDetailsTopBar(
     goBack: () -> Unit,
     onActionClick: (RoomDetailsAction) -> Unit,
     showEdit: Boolean,
+    showEditContact: Boolean = false,
+    onEditContact: () -> Unit = {},
 ) {
     var showMenu by remember { mutableStateOf(false) }
 
@@ -404,7 +453,7 @@ private fun RoomDetailsTopBar(
         title = { },
         navigationIcon = { BackButton(onClick = goBack) },
         actions = {
-            if (showEdit) {
+            if (showEdit || showEditContact) {
                 IconButton(onClick = { showMenu = !showMenu }) {
                     Icon(CompoundIcons.OverflowVertical(), stringResource(id = CommonStrings.a11y_user_menu))
                 }
@@ -412,7 +461,16 @@ private fun RoomDetailsTopBar(
                     expanded = showMenu,
                     onDismissRequest = { showMenu = false },
                 ) {
-                    DropdownMenuItem(
+                    if (showEditContact) {
+                        DropdownMenuItem(
+                            text = { Text("Изменить контакт") },
+                            onClick = {
+                                showMenu = false
+                                onEditContact()
+                            },
+                        )
+                    }
+                    if (showEdit) DropdownMenuItem(
                         text = { Text(stringResource(id = CommonStrings.action_edit)) },
                         onClick = {
                             // Explicitly close the menu before handling the action, as otherwise it stays open during the
@@ -439,11 +497,12 @@ private fun MainActionsSection(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp),
-        horizontalArrangement = Arrangement.SpaceEvenly,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         state.roomNotificationSettings?.let { roomNotificationSettings ->
             if (roomNotificationSettings.mode == RoomNotificationMode.MUTE) {
                 MainActionButton(
+                modifier = Modifier.weight(1f),
                     title = stringResource(CommonStrings.common_unmute),
                     imageVector = CompoundIcons.NotificationsOff(),
                     onClick = {
@@ -452,6 +511,7 @@ private fun MainActionsSection(
                 )
             } else {
                 MainActionButton(
+                modifier = Modifier.weight(1f),
                     title = stringResource(CommonStrings.common_mute),
                     imageVector = CompoundIcons.Notifications(),
                     onClick = {
@@ -463,12 +523,14 @@ private fun MainActionsSection(
         if (state.roomCallState.hasPermissionToJoin()) {
             if (!state.isSetkaChannel) {
                 MainActionButton(
+                modifier = Modifier.weight(1f),
                     title = stringResource(CommonStrings.action_audio_call),
                     imageVector = CompoundIcons.VoiceCallSolid(),
                     onClick = onAudioCall,
                 )
             }
             MainActionButton(
+                modifier = Modifier.weight(1f),
                 title = stringResource(CommonStrings.action_call),
                 imageVector = CompoundIcons.VideoCall(),
                 onClick = onCall,
@@ -477,6 +539,7 @@ private fun MainActionsSection(
         if (state.roomType is RoomDetailsType.Room) {
             if (state.canInvite) {
                 MainActionButton(
+                modifier = Modifier.weight(1f),
                     title = stringResource(CommonStrings.action_invite),
                     imageVector = CompoundIcons.UserAdd(),
                     onClick = onInvitePeople,
@@ -484,6 +547,7 @@ private fun MainActionsSection(
             }
             // Share CTA should be hidden for DMs
             MainActionButton(
+                modifier = Modifier.weight(1f),
                 title = stringResource(CommonStrings.action_share),
                 imageVector = CompoundIcons.ShareAndroid(),
                 onClick = onShareRoom
@@ -1126,3 +1190,12 @@ private fun ContentToPreview(state: RoomDetailsState) {
         leaveRoomView = {},
     )
 }
+
+@Composable
+private fun Modifier.androidx_clipTile(): Modifier =
+    this
+        .clip(androidx.compose.foundation.shape.RoundedCornerShape(16.dp))
+        .background(ElementTheme.colors.bgSubtleSecondary)
+
+private fun Modifier.androidx_clickableTile(onClick: () -> Unit): Modifier =
+    this.clickable(onClick = onClick)

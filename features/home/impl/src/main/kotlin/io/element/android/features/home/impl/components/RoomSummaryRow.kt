@@ -29,6 +29,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import io.element.android.libraries.designsystem.modifiers.pressScale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
@@ -193,13 +194,15 @@ private fun RoomSummaryScaffoldRow(
     hideAvatarImage: Boolean = false,
     content: @Composable ColumnScope.() -> Unit
 ) {
+    val rowInteraction = remember { MutableInteractionSource() }
     val clickModifier = Modifier
+        .pressScale(rowInteraction, 0.985f)
         .combinedClickable(
             onClick = { onClick(room) },
             onLongClick = { onLongClick(room) },
             onLongClickLabel = stringResource(CommonStrings.action_open_context_menu),
             indication = ripple(),
-            interactionSource = remember { MutableInteractionSource() }
+            interactionSource = rowInteraction
         )
         .onKeyboardContextMenuAction { onLongClick(room) }
     Row(

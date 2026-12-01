@@ -14,6 +14,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -66,7 +67,9 @@ class MainActivity : NodeActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         Timber.tag(loggerTag.value).w("onCreate, with savedInstanceState: ${savedInstanceState != null}")
-        installSplashScreen()
+        installSplashScreen().setOnExitAnimationListener { splash ->
+            showIntroVideo(splash)
+        }
         super.onCreate(savedInstanceState)
         appBindings = bindings()
         setupLockManagement(appBindings.lockScreenService(), appBindings.lockScreenEntryPoint())
@@ -74,8 +77,159 @@ class MainActivity : NodeActivity() {
         setContent {
             MainContent(appBindings)
         }
+        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+            introReady = true
+            dismissIntroIfReady()
+        }, 900)
+        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+            introDone = true
+            introReady = true
+            dismissIntroIfReady()
+        }, 9000)
         if (savedInstanceState == null) {
             checkForAppUpdatesOnStartup()
+            askFullScreenIntentPermissionOnce()
+        }
+    }
+
+    private var introOverlay: android.widget.FrameLayout? = null
+    private var introPlayer: android.media.MediaPlayer? = null
+    private var introDone = false
+    private var introReady = false
+
+    /** Setka launch video: plays once, the last frame (the logo) stays until the app is ready, then fades out. */
+    private fun showIntroVideo(splash: androidx.core.splashscreen.SplashScreenViewProvider) {
+        val ok = runCatching {
+            val overlay = android.widget.FrameLayout(this).apply {
+                setBackgroundColor(0xFF130507.toInt())
+                isClickable = true
+            }
+            val texture = android.view.TextureView(this)
+            overlay.addView(
+                texture,
+                android.widget.FrameLayout.LayoutParams(
+                    android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                    android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                ),
+            )
+            addContentView(
+                overlay,
+                android.view.ViewGroup.LayoutParams(
+                    android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                    android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                ),
+            )
+            introOverlay = overlay
+            var splashRemoved = false
+            val removeSplash = {
+                if (!splashRemoved) {
+                    splashRemoved = true
+                    runCatching { splash.remove() }
+                }
+            }
+            overlay.postDelayed({ removeSplash() }, 700)
+            texture.surfaceTextureListener = object : android.view.TextureView.SurfaceTextureListener {
+                override fun onSurfaceTextureAvailable(st: android.graphics.SurfaceTexture, w: Int, h: Int) {
+                    runCatching {
+                        val afd = resources.openRawResourceFd(R.raw.setka_intro)
+                        val mp = android.media.MediaPlayer()
+                        introPlayer = mp
+                        mp.setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
+                        afd.close()
+                        mp.setSurface(android.view.Surface(st))
+                        mp.setOnVideoSizeChangedListener { _, vw, vh ->
+                            if (vw > 0 && vh > 0 && texture.width > 0 && texture.height > 0) {
+                                val a = vw.toFloat() / vh
+                                val b = texture.width.toFloat() / texture.height
+                                val sx = if (a > b) a / b else 1f
+                                val sy = if (a > b) 1f else b / a
+                                texture.setTransform(
+                                    android.graphics.Matrix().apply {
+                                        setScale(sx, sy, texture.width / 2f, texture.height / 2f)
+                                    }
+                                )
+                            }
+                        }
+                        mp.setOnInfoListener { _, what, _ ->
+                            if (what == android.media.MediaPlayer.MEDIA_INFO_VIDEO_RENDERING_START) removeSplash()
+                            false
+                        }
+                        mp.setOnCompletionListener {
+                            introDone = true
+                            dismissIntroIfReady()
+                        }
+                        mp.setOnErrorListener { _, _, _ ->
+                            removeSplash()
+                            introDone = true
+                            introReady = true
+                            dismissIntroIfReady()
+                            true
+                        }
+                        mp.setOnPreparedListener { it.start() }
+                        mp.prepareAsync()
+                    }.onFailure {
+                        removeSplash()
+                        introDone = true
+                        introReady = true
+                        dismissIntroIfReady()
+                    }
+                }
+
+                override fun onSurfaceTextureSizeChanged(st: android.graphics.SurfaceTexture, w: Int, h: Int) = Unit
+                override fun onSurfaceTextureDestroyed(st: android.graphics.SurfaceTexture): Boolean = true
+                override fun onSurfaceTextureUpdated(st: android.graphics.SurfaceTexture) = Unit
+            }
+        }.isSuccess
+        if (!ok) splash.remove()
+    }
+
+    private fun dismissIntroIfReady() {
+        if (!introDone || !introReady) return
+        val overlay = introOverlay ?: return
+        introOverlay = null
+        overlay.animate()
+            .alpha(0f)
+            .setDuration(350)
+            .withEndAction {
+                (overlay.parent as? android.view.ViewGroup)?.removeView(overlay)
+                runCatching { introPlayer?.release() }
+                introPlayer = null
+            }
+            .start()
+    }
+
+    /** Doze/standby delays or drops push (and call rings): ask once to be exempt from battery optimization. */
+    private fun askIgnoreBatteryOptimizationsOnce() {
+        runCatching {
+            val pm = getSystemService(android.os.PowerManager::class.java)
+            if (pm.isIgnoringBatteryOptimizations(packageName)) return
+            val prefs = getSharedPreferences("setka_prefs", MODE_PRIVATE)
+            if (prefs.getBoolean("asked_battery_opt", false)) return
+            prefs.edit().putBoolean("asked_battery_opt", true).apply()
+            startActivity(
+                android.content.Intent(
+                    android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                    android.net.Uri.parse("package:$packageName"),
+                )
+            )
+        }
+    }
+
+    /** Android 14+: full screen incoming-call UI needs a special permission; ask once, deep-linking to its settings. */
+    private fun askFullScreenIntentPermissionOnce() {
+        if (android.os.Build.VERSION.SDK_INT < 34) return
+        runCatching {
+            val manager = getSystemService(android.app.NotificationManager::class.java)
+            if (manager.canUseFullScreenIntent()) return
+            val prefs = getSharedPreferences("setka_prefs", MODE_PRIVATE)
+            if (prefs.getBoolean("asked_full_screen_intent", false)) return
+            prefs.edit().putBoolean("asked_full_screen_intent", true).apply()
+            startActivity(
+                android.content.Intent(
+                    android.provider.Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT,
+                    android.net.Uri.parse("package:$packageName"),
+                )
+            )
         }
     }
 
@@ -149,6 +303,9 @@ class MainActivity : NodeActivity() {
         val enableChatAnimations by remember {
             appBindings.preferencesStore().getCustomizationEnableChatAnimationsFlow()
         }.collectAsState(initial = true)
+        val fastReactionEmoji by remember {
+            appBindings.preferencesStore().getFastReactionEmojiFlow()
+        }.collectAsState(initial = "❤️")
         val enableBlurEffects by remember {
             appBindings.preferencesStore().getCustomizationEnableBlurEffectsFlow()
         }.collectAsState(initial = true)
@@ -192,6 +349,7 @@ class MainActivity : NodeActivity() {
                     homeBackgroundColorHex = homeBackgroundColorHex,
                     homeBackgroundImageUri = homeBackgroundImageUri,
                     enableChatAnimations = enableChatAnimations,
+                    fastReactionEmoji = fastReactionEmoji,
                     enableBlurEffects = enableBlurEffects,
                     initialTimelineItemCount = initialTimelineItemCount,
                 ),
@@ -204,27 +362,32 @@ class MainActivity : NodeActivity() {
                         .fillMaxSize()
                         .background(ElementTheme.colors.bgCanvasDefault),
                 ) {
-                    if (migrationState.migrationAction.isSuccess()) {
-                        MainNodeHost()
-                    } else {
-                        appBindings.migrationEntryPoint().Render(
-                            state = migrationState,
-                            modifier = Modifier,
-                        )
-                    }
                     val currentCall by remember { appBindings.currentCallService().currentCall }.collectAsState()
-                    ReturnToCallBanner(
-                        visible = currentCall !is io.element.android.features.call.api.CurrentCall.None,
-                        onClick = {
-                            startActivity(
-                                android.content.Intent().setClassName(
-                                    packageName,
-                                    "io.element.android.features.call.impl.ui.ElementCallActivity",
-                                ).addFlags(android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
-                            )
-                        },
-                        modifier = Modifier.align(androidx.compose.ui.Alignment.TopCenter),
-                    )
+                    val inChat by io.element.android.libraries.designsystem.SetkaChatPresence.inChat.collectAsState()
+                    androidx.compose.foundation.layout.Column(modifier = Modifier.fillMaxSize()) {
+                        // Slides in from the top and squeezes the app (like the "no network" bar); hidden inside chats.
+                        ReturnToCallBanner(
+                            visible = currentCall !is io.element.android.features.call.api.CurrentCall.None && !inChat,
+                            onClick = {
+                                startActivity(
+                                    android.content.Intent().setClassName(
+                                        packageName,
+                                        "io.element.android.features.call.impl.ui.ElementCallActivity",
+                                    ).addFlags(android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                                )
+                            },
+                        )
+                        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                            if (migrationState.migrationAction.isSuccess()) {
+                                MainNodeHost()
+                            } else {
+                                appBindings.migrationEntryPoint().Render(
+                                    state = migrationState,
+                                    modifier = Modifier,
+                                )
+                            }
+                        }
+                    }
                     updatePromptState?.let { state ->
                         AppUpdatePrompt(
                             state = state,
@@ -335,6 +498,8 @@ class MainActivity : NodeActivity() {
     }
 
     override fun onDestroy() {
+        runCatching { introPlayer?.release() }
+        introPlayer = null
         super.onDestroy()
         Timber.tag(loggerTag.value).w("onDestroy")
     }

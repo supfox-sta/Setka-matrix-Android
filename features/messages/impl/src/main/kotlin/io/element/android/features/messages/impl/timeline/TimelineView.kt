@@ -53,7 +53,12 @@ import androidx.compose.ui.unit.dp
 import io.element.android.compound.theme.ElementTheme
 import io.element.android.compound.tokens.generated.CompoundIcons
 import io.element.android.features.messages.impl.crypto.sendfailure.resolve.ResolveVerifiedUserSendFailureView
+import io.element.android.features.messages.impl.timeline.components.LocalSetkaReadEventIds
+import io.element.android.features.messages.impl.timeline.components.LocalSetkaAlbum
+import io.element.android.features.messages.impl.timeline.components.LocalSetkaAlbumClick
+import io.element.android.features.messages.impl.timeline.components.computeSetkaAlbums
 import io.element.android.features.messages.impl.timeline.components.TimelineItemRow
+import io.element.android.features.messages.impl.timeline.components.computeSetkaReadEventIds
 import io.element.android.features.messages.impl.timeline.components.toText
 import io.element.android.features.messages.impl.timeline.di.LocalTimelineItemPresenterFactories
 import io.element.android.features.messages.impl.timeline.di.aFakeTimelineItemPresenterFactories
@@ -155,6 +160,19 @@ fun TimelineView(
         visible = true,
         enter = if (animationsEnabled) fadeIn() else EnterTransition.None,
     ) {
+        val setkaReadIds = remember(state.timelineItems) { computeSetkaReadEventIds(state.timelineItems) }
+        val setkaAlbums = remember(state.timelineItems) { computeSetkaAlbums(state.timelineItems) }
+        val latestCallNotifyId = remember(state.timelineItems, useReverseLayout) {
+            val calls = state.timelineItems.filterIsInstance<TimelineItem.Event>().filter {
+                it.content is io.element.android.features.messages.impl.timeline.model.event.TimelineItemRtcNotificationContent
+            }
+            (if (useReverseLayout) calls.firstOrNull() else calls.lastOrNull())?.eventId
+        }
+        CompositionLocalProvider(
+            io.element.android.features.messages.impl.timeline.components.LocalLatestCallNotifyEventId provides latestCallNotifyId,
+            LocalSetkaReadEventIds provides setkaReadIds,
+            LocalSetkaAlbumClick provides onContentClick,
+        ) {
         Box(modifier) {
             LazyColumn(
                 modifier = Modifier
@@ -170,7 +188,26 @@ fun TimelineView(
                     contentType = { timelineItem -> timelineItem.contentType() },
                     key = { timelineItem -> timelineItem.identifier() },
                 ) { timelineItem ->
+                    val itemKey = timelineItem.identifier().toString()
+                    if (itemKey in setkaAlbums.hidden) {
+                        androidx.compose.foundation.layout.Box(Modifier.size(0.dp))
+                        return@items
+                    }
+                    CompositionLocalProvider(LocalSetkaAlbum provides setkaAlbums.heads[itemKey]) {
                     TimelineItemRow(
+                        modifier = if (animationsEnabled) {
+                            // Setka: new/removed messages fade and slide smoothly instead of popping in.
+                            Modifier.animateItem(
+                                fadeInSpec = androidx.compose.animation.core.tween(220),
+                                fadeOutSpec = androidx.compose.animation.core.tween(160),
+                                placementSpec = androidx.compose.animation.core.spring(
+                                    dampingRatio = androidx.compose.animation.core.Spring.DampingRatioNoBouncy,
+                                    stiffness = androidx.compose.animation.core.Spring.StiffnessMediumLow,
+                                ),
+                            )
+                        } else {
+                            Modifier
+                        },
                         timelineItem = timelineItem,
                         timelineMode = state.timelineMode,
                         timelineRoomInfo = state.timelineRoomInfo,
@@ -195,6 +232,7 @@ fun TimelineView(
                         onJoinCallClick = onJoinCallClick,
                         eventSink = state.eventSink,
                     )
+                    }
                 }
             }
 
@@ -219,6 +257,7 @@ fun TimelineView(
                 onJumpToLive = ::onJumpToLive,
                 onFocusEventRender = ::onFocusEventRender,
             )
+        }
         }
     }
 

@@ -16,8 +16,19 @@ import io.element.android.features.call.api.CallType
 import io.element.android.features.call.impl.DefaultElementCallEntryPoint
 import io.element.android.features.call.impl.ui.ElementCallActivity
 
+/** Calls use the native Setka call screen (LiveKit + MatrixRTC key exchange); set false to fall back to Element Call. */
+private const val USE_NATIVE_CALLS = true
+
 internal object IntentProvider {
-    fun createIntent(context: Context, callType: CallType): Intent = Intent(context, ElementCallActivity::class.java).apply {
+    fun createIntent(context: Context, callType: CallType): Intent = Intent(
+        context,
+        // Setka: native LiveKit calls are enabled in debug builds only while they are being tested.
+        if (USE_NATIVE_CALLS && callType is CallType.RoomCall) {
+            io.element.android.features.call.impl.nativecall.SetkaCallActivity::class.java
+        } else {
+            ElementCallActivity::class.java
+        },
+    ).apply {
         putExtra(DefaultElementCallEntryPoint.EXTRA_CALL_TYPE, callType)
         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_USER_ACTION)
     }

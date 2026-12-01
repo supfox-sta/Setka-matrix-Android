@@ -232,10 +232,11 @@ class RoomListPresenter(
                 SetkaServerRecoverySyncState.Synced,
                 SetkaServerRecoverySyncState.Checking,
                 SetkaServerRecoverySyncState.Uploading,
-                SetkaServerRecoverySyncState.Unknown ->
-                    SecurityBannerState.None
-                SetkaServerRecoverySyncState.LoginNotVerified,
+                SetkaServerRecoverySyncState.Unknown,
+                // Error is almost always a lost connection to the Setka server: do not nag with "confirm login".
                 SetkaServerRecoverySyncState.Error ->
+                    SecurityBannerState.None
+                SetkaServerRecoverySyncState.LoginNotVerified ->
                     calculateDefaultSecurityBanner(recoveryState)
             }
         }
@@ -287,8 +288,8 @@ class RoomListPresenter(
                 coldStartWatcher.onRoomListVisible()
 
                 val summaries = roomSummaries.dataOrNull().orEmpty().toImmutableList()
-                val useSpaceGrouping = SetkaMatrixConfig.isSetkaHomeserver(homeserver) &&
-                    spaceFiltersState !is SpaceFiltersState.Selected
+                // Spaces are folders above the list now (Telegram-style), no grouped sections.
+                val useSpaceGrouping = false
                 val displayItems = if (useSpaceGrouping) {
                     SetkaRoomListSpaceGrouper.group(summaries, spaceFilters)
                 } else {

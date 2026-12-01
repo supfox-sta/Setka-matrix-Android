@@ -9,6 +9,14 @@
 package io.element.android.features.messages.impl.topbars
 
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -81,65 +89,109 @@ internal fun MessagesViewTopBar(
 ) {
     val containerColor = backgroundColorOverride ?: ElementTheme.colors.bgCanvasDefault
     val contentColor = contentColorOverride ?: ElementTheme.colors.textPrimary
-    TopAppBar(
-        modifier = modifier,
-        navigationIcon = {
+    val glass = ElementTheme.colors.bgSubtleSecondary.copy(alpha = 0.94f)
+    // Telegram-like header: round back button, centered name pill, round avatar (+ call buttons).
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 10.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .size(48.dp)
+                .clip(CircleShape)
+                .background(glass),
+            contentAlignment = Alignment.Center,
+        ) {
             BackButton(onClick = onBackClick)
-        },
-        title = {
-            val roundedCornerShape = RoundedCornerShape(8.dp)
-            Row(
-                modifier = Modifier
-                    .clip(roundedCornerShape)
-                    .clickable { onRoomDetailsClick() },
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                val titleModifier = Modifier.weight(1f, fill = false)
-                RoomAvatarAndNameRow(
-                    roomName = roomName,
-                    subtitle = headerSubtitle,
-                    statusEmojiMxc = dmUserStatusEmojiMxc,
-                    roomAvatar = roomAvatar,
-                    isTombstoned = isTombstoned,
+        }
+        Row(
+            modifier = Modifier
+                .weight(1f)
+                .height(48.dp)
+                .clip(RoundedCornerShape(24.dp))
+                .background(glass)
+                .clickable { onRoomDetailsClick() }
+                .padding(start = 6.dp, end = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Avatar(
+                avatarData = roomAvatar,
+                avatarType = AvatarType.Room(
                     heroes = heroes,
-                    modifier = titleModifier
-                )
-
-                when (dmUserIdentityState) {
-                    IdentityState.Verified -> {
-                        Icon(
+                    isTombstoned = isTombstoned,
+                ),
+            )
+            Column(
+                modifier = Modifier.weight(1f),
+                horizontalAlignment = Alignment.Start,
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    androidx.compose.material3.Text(
+                        modifier = Modifier
+                            .weight(1f, fill = false)
+                            .semantics { heading() },
+                        text = roomName ?: stringResource(CommonStrings.common_no_room_name),
+                        color = contentColor,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        fontStyle = FontStyle.Italic.takeIf { roomName == null },
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    SetkaStatusEmojiInline(mxcUrl = dmUserStatusEmojiMxc)
+                    when (dmUserIdentityState) {
+                        IdentityState.Verified -> Icon(
                             imageVector = CompoundIcons.Verified(),
                             tint = ElementTheme.colors.iconSuccessPrimary,
                             contentDescription = null,
+                            modifier = Modifier.size(16.dp).padding(start = 2.dp),
                         )
-                    }
-                    IdentityState.VerificationViolation -> {
-                        Icon(
+                        IdentityState.VerificationViolation -> Icon(
                             imageVector = CompoundIcons.ErrorSolid(),
                             tint = ElementTheme.colors.iconCriticalPrimary,
                             contentDescription = null,
+                            modifier = Modifier.size(16.dp).padding(start = 2.dp),
+                        )
+                        else -> Unit
+                    }
+                    when (sharedHistoryIcon) {
+                        SharedHistoryIcon.NONE -> Unit
+                        SharedHistoryIcon.SHARED -> Icon(
+                            imageVector = CompoundIcons.History(),
+                            tint = ElementTheme.colors.iconInfoPrimary,
+                            contentDescription = stringResource(CommonStrings.common_shared_history),
+                            modifier = Modifier.size(16.dp).padding(start = 2.dp),
+                        )
+                        SharedHistoryIcon.WORLD_READABLE -> Icon(
+                            imageVector = CompoundIcons.UserProfileSolid(),
+                            tint = ElementTheme.colors.iconInfoPrimary,
+                            contentDescription = stringResource(CommonStrings.common_world_readable_history),
+                            modifier = Modifier.size(16.dp).padding(start = 2.dp),
                         )
                     }
-                    else -> Unit
                 }
-
-                when (sharedHistoryIcon) {
-                    SharedHistoryIcon.NONE -> Unit
-                    SharedHistoryIcon.SHARED -> Icon(
-                        imageVector = CompoundIcons.History(),
-                        tint = ElementTheme.colors.iconInfoPrimary,
-                        contentDescription = stringResource(CommonStrings.common_shared_history),
-                    )
-                    SharedHistoryIcon.WORLD_READABLE -> Icon(
-                        imageVector = CompoundIcons.UserProfileSolid(),
-                        tint = ElementTheme.colors.iconInfoPrimary,
-                        contentDescription = stringResource(CommonStrings.common_world_readable_history),
+                headerSubtitle?.takeIf { it.isNotBlank() }?.let { value ->
+                    androidx.compose.material3.Text(
+                        text = value,
+                        color = ElementTheme.colors.textSecondary,
+                        fontSize = 11.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
-        },
-        actions = {
+        }
+        Row(
+            modifier = Modifier
+                .height(48.dp)
+                .clip(RoundedCornerShape(24.dp))
+                .background(glass),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             AudioCallMenuItem(
                 roomCallState = roomCallState,
                 onJoinAudioCallClick = onJoinAudioCallClick,
@@ -148,16 +200,8 @@ internal fun MessagesViewTopBar(
                 roomCallState = roomCallState,
                 onJoinCallClick = onJoinCallClick,
             )
-            Spacer(Modifier.width(8.dp))
-        },
-        windowInsets = WindowInsets(0.dp),
-        colors = TopAppBarDefaults.topAppBarColors(
-            containerColor = containerColor,
-            navigationIconContentColor = contentColor,
-            titleContentColor = contentColor,
-            actionIconContentColor = contentColor,
-        ),
-    )
+        }
+    }
 }
 
 @Composable

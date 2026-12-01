@@ -172,7 +172,7 @@ class EventItemFactory(
                         mediaSource = type.source,
                         thumbnailSource = type.info?.thumbnailSource,
                     )
-                    is VideoMessageType -> MediaItem.Video(
+                    is VideoMessageType -> if (type.isVideoNote) null else MediaItem.Video(
                         id = currentTimelineItem.uniqueId,
                         eventId = currentTimelineItem.eventId,
                         mediaInfo = MediaInfo(

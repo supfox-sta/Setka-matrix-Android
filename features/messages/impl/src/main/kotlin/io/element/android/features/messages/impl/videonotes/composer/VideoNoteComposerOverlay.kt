@@ -38,6 +38,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.foundation.clickable
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -546,31 +548,62 @@ internal fun VideoNoteComposerOverlay(
             Spacer(modifier = Modifier.weight(1f))
 
             val timerText = formatTimer(elapsedMillis)
-            Text(
-                text = timerText,
-                color = ElementTheme.colors.textSecondary,
-                style = ElementTheme.typography.fontBodyLgRegular,
+            val dotTransition = androidx.compose.animation.core.rememberInfiniteTransition(label = "recDot")
+            val dotAlpha by dotTransition.animateFloat(
+                initialValue = 1f,
+                targetValue = 0.25f,
+                animationSpec = androidx.compose.animation.core.infiniteRepeatable(
+                    animation = tween(700),
+                    repeatMode = androidx.compose.animation.core.RepeatMode.Reverse,
+                ),
+                label = "recDotAlpha",
             )
+            androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically) {
+                if (videoNoteState is VideoNoteState.Recording) {
+                    Box(
+                        modifier = Modifier
+                            .size(10.dp)
+                            .graphicsLayer { alpha = dotAlpha }
+                            .clip(CircleShape)
+                            .background(Color(0xFFE5282E)),
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                }
+                Text(
+                    text = timerText,
+                    color = ElementTheme.colors.textPrimary,
+                    style = ElementTheme.typography.fontBodyLgMedium,
+                )
+            }
 
             Spacer(modifier = Modifier.weight(1f))
 
             when (videoNoteState) {
                 is VideoNoteState.Recording -> {
-                    IconButton(
-                        onClick = {
-                            state.eventSink(VideoNoteComposerEvent.RecorderEvent(VideoNoteRecorderEvent.Stop))
-                            stopRecording()
-                        }
+                    Box(
+                        modifier = Modifier
+                            .size(52.dp)
+                            .clip(CircleShape)
+                            .background(ElementTheme.colors.iconAccentPrimary)
+                            .clickable {
+                                state.eventSink(VideoNoteComposerEvent.RecorderEvent(VideoNoteRecorderEvent.Stop))
+                                stopRecording()
+                            },
+                        contentAlignment = Alignment.Center,
                     ) {
-                        Icon(resourceId = CommonDrawables.ic_stop, contentDescription = null, tint = ElementTheme.colors.iconAccentPrimary)
+                        Icon(resourceId = CommonDrawables.ic_stop, contentDescription = null, tint = Color.White)
                     }
                 }
                 is VideoNoteState.Preview -> {
-                    IconButton(
-                        enabled = !videoNoteState.isSending,
-                        onClick = { state.eventSink(VideoNoteComposerEvent.SendVideoNote) }
+                    Box(
+                        modifier = Modifier
+                            .size(52.dp)
+                            .clip(CircleShape)
+                            .background(ElementTheme.colors.iconAccentPrimary)
+                            .clickable(enabled = !videoNoteState.isSending) { state.eventSink(VideoNoteComposerEvent.SendVideoNote) },
+                        contentAlignment = Alignment.Center,
                     ) {
-                        Icon(imageVector = CompoundIcons.SendSolid(), contentDescription = null, tint = ElementTheme.colors.iconAccentPrimary)
+                        Icon(imageVector = CompoundIcons.SendSolid(), contentDescription = null, tint = Color.White)
                     }
                 }
                 VideoNoteState.Idle -> Unit

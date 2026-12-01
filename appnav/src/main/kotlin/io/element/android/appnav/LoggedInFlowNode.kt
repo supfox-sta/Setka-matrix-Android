@@ -252,12 +252,17 @@ class LoggedInFlowNode(
                 val serverName = matrixClient.sessionId.value.substringAfter(':', "")
                 if (SetkaMatrixConfig.isSetkaHomeserver(serverName)) {
                     SetkaLoginNotificationGuard.setSuppressNotifications(true)
-                    sessionCoroutineScope.launch {
-                        networkMonitor.connectivity.first { networkStatus -> networkStatus == NetworkStatus.Connected }
-                        if (setkaLoginRecoverySync.trySilentLogin()) {
-                            finishSetkaLoginVerification()
-                        } else {
-                            backstack.safeRoot(NavTarget.SetkaLoginVerification)
+                    if (setkaLoginRecoverySync.wasVerified(matrixClient.sessionId.value)) {
+                        // Already verified on this device: go straight to the main screen, whatever the connection is.
+                        finishSetkaLoginVerification()
+                    } else {
+                        sessionCoroutineScope.launch {
+                            networkMonitor.connectivity.first { networkStatus -> networkStatus == NetworkStatus.Connected }
+                            if (setkaLoginRecoverySync.trySilentLogin()) {
+                                finishSetkaLoginVerification()
+                            } else {
+                                backstack.safeRoot(NavTarget.SetkaLoginVerification)
+                            }
                         }
                     }
                 } else {
@@ -318,6 +323,7 @@ class LoggedInFlowNode(
 
     private fun finishSetkaLoginVerification() {
         if (setkaLoginVerificationResolved) return
+        setkaLoginRecoverySync.markVerified(matrixClient.sessionId.value)
         SetkaLoginNotificationGuard.setSuppressNotifications(false)
         lifecycleScope.launch {
             // Setka login verification already confirmed the user; skip Matrix E2E onboarding step.
@@ -437,6 +443,14 @@ class LoggedInFlowNode(
 
                     override fun navigateToSettings() {
                         backstack.push(NavTarget.Settings())
+                    }
+
+                    override fun navigateToEditProfile() {
+                        backstack.push(
+                            NavTarget.Settings(
+                                PreferencesEntryPoint.InitialTarget.UserProfile(matrixClient.userProfile.value)
+                            )
+                        )
                     }
 
                     override fun navigateToUserProfile(userId: UserId) {

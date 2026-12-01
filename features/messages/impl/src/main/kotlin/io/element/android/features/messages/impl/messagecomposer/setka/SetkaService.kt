@@ -136,6 +136,7 @@ class SetkaService(
                     width = sticker.width,
                     height = sticker.height,
                     size = sticker.size,
+                    emoji = sticker.emoji,
                 )
             },
         )
@@ -227,6 +228,16 @@ class SetkaService(
         }
     }
 
+    /** Finds the (sticker) pack of [ownerId] that contains the sticker [mxc]; returns the pack and its share token. */
+    suspend fun lookupPackBySticker(ownerId: String, mxc: String): Result<Pair<SetkaStickerPack, String>> {
+        return requestGet<PackLookupResponse>(
+            setkaPath("/pack_lookup?owner=${Uri.encode(ownerId)}&mxc=${Uri.encode(mxc)}")
+        ).mapCatching { response ->
+            val pack = response.pack.toDomain() ?: error("Server returned invalid pack")
+            pack to response.token
+        }
+    }
+
     suspend fun importSharedPack(token: String): Result<SetkaStickerPack> {
         return requestBody<EmptyBody, StickerPackResponse>(
             method = "POST",
@@ -245,7 +256,7 @@ class SetkaService(
         val width = sticker.width ?: 200
         val height = sticker.height ?: 200
         val content = buildJsonObject {
-            put("body", sticker.name)
+            put("body", sticker.emoji?.takeIf { it.isNotBlank() } ?: sticker.name)
             put("url", sticker.mxcUrl)
             put(
                 "info",
@@ -336,6 +347,20 @@ class SetkaService(
             formattedHtml = formattedHtml.replace(token, sticker.toInlineEmojiHtml(token))
         }
         return body to formattedHtml
+    }
+
+    /** Replaces ":custom_emoji:" tokens by plain emoji so notifications / other clients never get an empty message. */
+    fun plainBodyForCustomEmoji(body: String, packs: List<SetkaStickerPack>): String {
+        if (body.isBlank()) return body
+        var result = body
+        packs.asSequence()
+            .filter { it.kind == SetkaPackKind.EMOJI }
+            .flatMap { it.stickers.asSequence() }
+            .map { it.inlineEmojiToken() to it.plainEmoji() }
+            .distinctBy { it.first }
+            .sortedByDescending { it.first.length }
+            .forEach { (token, plain) -> result = result.replace(token, plain) }
+        return result
     }
 
     fun containsCustomEmoji(body: String, packs: List<SetkaStickerPack>): Boolean {
@@ -632,6 +657,12 @@ private data class SharedPackResponse(
 )
 
 @Serializable
+private data class PackLookupResponse(
+    val pack: StickerPackResponse = StickerPackResponse(),
+    val token: String = "",
+)
+
+@Serializable
 private object EmptyBody
 
 @Serializable
@@ -642,6 +673,9 @@ private data class StickerPackResponse(
     val stickers: List<StickerResponse> = emptyList(),
     @SerialName("created_at") val createdAt: Long? = null,
     @SerialName("updated_at") val updatedAt: Long? = null,
+    val readonly: Boolean = false,
+    @SerialName("owner_user_id") val ownerUserId: String? = null,
+    @SerialName("source_pack_id") val sourcePackId: String? = null,
 ) {
     fun toDomain(): SetkaStickerPack? {
         if (id.isBlank() || name.isBlank()) return null
@@ -652,6 +686,9 @@ private data class StickerPackResponse(
             stickers = stickers.mapNotNull { it.toDomain() },
             createdAt = createdAt,
             updatedAt = updatedAt,
+            readOnly = readonly,
+            ownerUserId = ownerUserId,
+            sourcePackId = sourcePackId,
         )
     }
 }
@@ -665,6 +702,7 @@ private data class StickerResponse(
     val width: Int? = null,
     val height: Int? = null,
     val size: Long? = null,
+    val emoji: String? = null,
 ) {
     fun toDomain(): SetkaSticker? {
         if (id.isBlank() || name.isBlank() || !mxcUrl.startsWith("mxc://")) return null
@@ -676,6 +714,7 @@ private data class StickerResponse(
             width = width,
             height = height,
             size = size,
+            emoji = emoji,
         )
     }
 }
@@ -741,3 +780,15 @@ private data class ShareStickerPayload(
     val height: Int? = null,
     val size: Long? = null,
 )
+
+/** Stickers of [packs] matching a typed emoji or part of a name (Telegram-like search by emoji). */
+fun searchStickersByEmoji(packs: List<SetkaStickerPack>, query: String): List<SetkaSticker> {
+    val q = query.trim()
+    if (q.isEmpty()) return emptyList()
+    return packs.flatMap { it.stickers }
+        .filter { sticker ->
+            val e = sticker.emoji.orEmpty()
+            (e.isNotEmpty() && (e.contains(q) || q.contains(e))) || sticker.name.contains(q, ignoreCase = true)
+        }
+        .distinctBy { it.mxcUrl }
+}

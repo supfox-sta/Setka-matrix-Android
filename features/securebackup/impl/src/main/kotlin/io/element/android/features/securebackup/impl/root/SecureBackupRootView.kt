@@ -472,6 +472,16 @@ private fun SetupRecoverySection(
 
 ) {
 
+    if (state.recoveryState != RecoveryState.UNKNOWN && state.recoveryState != RecoveryState.WAITING_FOR_SYNC) {
+        // Lets users coming from older versions unlock their history with the key they saved back then.
+        ListItem(
+            headlineContent = { Text(text = "Ввести старый ключ") },
+            supportingContent = { Text(text = "Ключ восстановления из прежней версии приложения — откроет старую историю сообщений") },
+            alwaysClickable = true,
+            onClick = onConfirmRecoveryKeyClick,
+        )
+    }
+
     when (state.recoveryState) {
 
         RecoveryState.UNKNOWN,

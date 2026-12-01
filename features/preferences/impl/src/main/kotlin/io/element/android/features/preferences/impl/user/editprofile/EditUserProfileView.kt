@@ -44,6 +44,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Row
 import io.element.android.compound.theme.ElementTheme
 import io.element.android.compound.tokens.generated.CompoundIcons
 import io.element.android.features.preferences.impl.R
@@ -87,6 +91,8 @@ fun EditUserProfileView(
 ) {
     val focusManager = LocalFocusManager.current
     val isAvatarActionsSheetVisible = remember { mutableStateOf(false) }
+    var showAvatarPicker by remember { mutableStateOf(false) }
+    var showBackgroundPicker by remember { mutableStateOf(false) }
 
     fun onBackClick() {
         focusManager.clearFocus()
@@ -124,6 +130,7 @@ fun EditUserProfileView(
         ) {
             EditProfileHeaderSection(
                 state = state,
+                onPickBackground = { focusManager.clearFocus(); showBackgroundPicker = true },
                 onAvatarClick = {
                     focusManager.clearFocus()
                     isAvatarActionsSheetVisible.value = true
@@ -132,82 +139,73 @@ fun EditUserProfileView(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            PreferenceCategory(title = "Информация", showTopDivider = false) {
-                Surface(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp),
-                    shape = RoundedCornerShape(20.dp),
-                    color = ElementTheme.colors.bgSubtleSecondary,
-                ) {
-                    Column(modifier = Modifier.fillMaxWidth()) {
-                        EditProfileInfoRow(
-                            label = stringResource(R.string.screen_edit_profile_email_label),
-                            value = state.emailAddress ?: stringResource(R.string.screen_edit_profile_email_empty),
-                        )
-                        EditProfileInfoDivider()
-                        OutlinedButton(
-                            text = stringResource(
-                                if (state.hasVerifiedEmail) {
-                                    R.string.screen_edit_profile_change_email
-                                } else {
-                                    R.string.screen_edit_profile_add_email
-                                }
-                            ),
-                            onClick = { state.eventSink(EditUserProfileEvent.OpenChangeEmail) },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 8.dp),
-                        )
-                        EditProfileInfoDivider()
-                        EditProfileInfoRow(
-                            label = stringResource(R.string.screen_edit_profile_phone_label),
-                            value = state.phoneNumber ?: stringResource(R.string.screen_edit_profile_phone_empty),
-                        )
-                        EditProfileInfoDivider()
-                        OutlinedButton(
-                            text = stringResource(R.string.screen_edit_profile_change_phone),
-                            onClick = { state.eventSink(EditUserProfileEvent.OpenChangePhone) },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 8.dp),
-                        )
-                        if (!state.hasVerifiedEmail) {
-                            Text(
-                                text = stringResource(R.string.screen_edit_profile_email_required_for_phone),
-                                style = ElementTheme.typography.fontBodySmRegular,
-                                color = ElementTheme.colors.textSecondary,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                            )
-                        }
-                        EditProfileInfoDivider()
-                        EditProfileInfoRow(
-                            label = stringResource(R.string.screen_edit_profile_username_label),
-                            value = state.userId.value,
-                        )
-                    }
-                }
-            }
-
-            Column(
+            Text(
+                text = "Аккаунт",
+                style = ElementTheme.typography.fontBodyMdMedium,
+                color = ElementTheme.colors.textActionAccent,
+                modifier = Modifier.padding(horizontal = 32.dp, vertical = 4.dp),
+            )
+            Surface(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                    .padding(horizontal = 16.dp),
+                shape = RoundedCornerShape(20.dp),
+                color = ElementTheme.colors.bgSubtleSecondary,
             ) {
-                Button(
-                    text = stringResource(R.string.screen_edit_profile_customization_button),
-                    onClick = { state.eventSink(EditUserProfileEvent.OpenProfileCustomization) },
-                    modifier = Modifier.fillMaxWidth(),
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    EditProfileInfoRow(
+                        label = stringResource(R.string.screen_edit_profile_phone_label) + " · нажмите, чтобы изменить",
+                        value = state.phoneNumber ?: stringResource(R.string.screen_edit_profile_phone_empty),
+                        onClick = { state.eventSink(EditUserProfileEvent.OpenChangePhone) },
+                    )
+                    EditProfileInfoDivider()
+                    EditProfileInfoRow(
+                        label = stringResource(R.string.screen_edit_profile_email_label) + " · нажмите, чтобы " +
+                            if (state.hasVerifiedEmail) "изменить" else "добавить",
+                        value = state.emailAddress ?: stringResource(R.string.screen_edit_profile_email_empty),
+                        onClick = { state.eventSink(EditUserProfileEvent.OpenChangeEmail) },
+                    )
+                    EditProfileInfoDivider()
+                    EditProfileInfoRow(
+                        label = stringResource(R.string.screen_edit_profile_username_label),
+                        value = state.userId.value,
+                        onClick = null,
+                    )
+                }
+            }
+            if (!state.hasVerifiedEmail) {
+                Text(
+                    text = stringResource(R.string.screen_edit_profile_email_required_for_phone),
+                    style = ElementTheme.typography.fontBodySmRegular,
+                    color = ElementTheme.colors.textSecondary,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 8.dp),
                 )
-                OutlinedButton(
-                    text = stringResource(CommonStrings.action_signout),
-                    onClick = { state.eventSink(EditUserProfileEvent.SignOut) },
-                    destructive = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
+                shape = RoundedCornerShape(20.dp),
+                color = ElementTheme.colors.bgSubtleSecondary,
+            ) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    EditProfileActionRow(
+                        icon = CompoundIcons.Edit(),
+                        iconColor = Color(0xFFE53935),
+                        text = stringResource(R.string.screen_edit_profile_customization_button),
+                        onClick = { state.eventSink(EditUserProfileEvent.OpenProfileCustomization) },
+                    )
+                    EditProfileInfoDivider()
+                    EditProfileActionRow(
+                        icon = CompoundIcons.SignOut(),
+                        iconColor = Color(0xFFFF3B30),
+                        text = stringResource(CommonStrings.action_signout),
+                        textColor = Color(0xFFFF3B30),
+                        onClick = { state.eventSink(EditUserProfileEvent.SignOut) },
+                    )
+                }
             }
 
             Spacer(modifier = Modifier.height(16.dp))
@@ -217,14 +215,49 @@ fun EditUserProfileView(
             actions = state.avatarActions,
             isVisible = isAvatarActionsSheetVisible.value,
             onDismiss = { isAvatarActionsSheetVisible.value = false },
-            onSelectAction = { state.eventSink(EditUserProfileEvent.HandleAvatarAction(it)) },
+            onSelectAction = {
+                if (it == io.element.android.libraries.matrix.ui.media.AvatarAction.ChoosePhoto) {
+                    showAvatarPicker = true
+                } else {
+                    state.eventSink(EditUserProfileEvent.HandleAvatarAction(it))
+                }
+            },
         )
+        if (showAvatarPicker) {
+            SetkaImagePickFlow(
+                circle = true,
+                aspect = 1f,
+                title = "Фото профиля",
+                onDismiss = { showAvatarPicker = false },
+                onResult = {
+                    showAvatarPicker = false
+                    state.eventSink(EditUserProfileEvent.SetAvatarUri(it.toString()))
+                },
+            )
+        }
+        if (showBackgroundPicker) {
+            SetkaImagePickFlow(
+                circle = false,
+                aspect = 1.125f,
+                allowVideo = true,
+                title = "Фон профиля",
+                onDismiss = { showBackgroundPicker = false },
+                onResult = {
+                    showBackgroundPicker = false
+                    state.eventSink(EditUserProfileEvent.SetBackgroundUri(it.toString()))
+                },
+            )
+        }
 
         AsyncActionView(
             async = state.saveAction,
             progressDialog = {
                 AsyncActionViewDefaults.ProgressDialog(
-                    progressText = stringResource(R.string.screen_edit_profile_updating_details),
+                    progressText = if (state.profileBackgroundIsVideo && state.profileBackgroundUrl?.startsWith("mxc://") == false) {
+                        "Загружаем видео-фон на сервер…"
+                    } else {
+                        stringResource(R.string.screen_edit_profile_updating_details)
+                    },
                 )
             },
             confirmationDialog = { confirming ->
@@ -252,6 +285,7 @@ fun EditUserProfileView(
 private fun EditProfileHeaderSection(
     state: EditUserProfileState,
     onAvatarClick: () -> Unit,
+    onPickBackground: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val baseColor = parseSetkaColorOrNull(state.profileColorHex) ?: ElementTheme.colors.bgSubtlePrimary
@@ -285,13 +319,39 @@ private fun EditProfileHeaderSection(
                 } else {
                     backgroundModel
                 }
-                AsyncImage(
-                    model = imageModel,
-                    contentDescription = null,
-                    modifier = Modifier.fillMaxSize(),
-                    contentScale = ContentScale.Crop,
-                    alpha = 0.76f,
-                )
+                if (state.profileBackgroundIsVideo && !backgroundModel.startsWith("mxc://")) {
+                    // Just-picked (trimmed) video: looping muted preview.
+                    CenterCropVideo(source = backgroundModel, modifier = Modifier.fillMaxSize())
+
+                } else if (state.profileBackgroundIsVideo && state.profileBackgroundVideoPath != null) {
+                    // Video already saved on the server: downloaded by the presenter, played here.
+                    CenterCropVideo(source = state.profileBackgroundVideoPath, modifier = Modifier.fillMaxSize())
+                } else if (!state.profileBackgroundIsVideo) {
+                    AsyncImage(
+                        model = imageModel,
+                        contentDescription = null,
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Crop,
+                        alpha = 0.76f,
+                    )
+                }
+                if (state.profileBackgroundIsVideo) {
+                    androidx.compose.material3.Text(
+                        text = if (backgroundModel.startsWith("mxc://")) {
+                            "▶ Видео-фон сохранён на сервере"
+                        } else {
+                            state.profileBackgroundStatus ?: "▶ Видео-фон выбран · загрузится при сохранении"
+                        },
+                        color = androidx.compose.ui.graphics.Color.White,
+                        fontSize = androidx.compose.ui.unit.TextUnit(12f, androidx.compose.ui.unit.TextUnitType.Sp),
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .padding(bottom = 10.dp)
+                            .clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
+                            .background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.55f))
+                            .padding(horizontal = 10.dp, vertical = 4.dp),
+                    )
+                }
             }
             Box(
                 modifier = Modifier
@@ -303,7 +363,7 @@ private fun EditProfileHeaderSection(
                     modifier = Modifier
                         .align(Alignment.TopEnd)
                         .padding(8.dp),
-                    onClick = { state.eventSink(EditUserProfileEvent.PickProfileBackground) },
+                    onClick = onPickBackground,
                 ) {
                     Icon(
                         imageVector = CompoundIcons.Image(),
@@ -410,24 +470,62 @@ private fun EditProfileHeaderSection(
 private fun EditProfileInfoRow(
     label: String,
     value: String,
+    onClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
-    Column(
+    Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 14.dp),
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            text = value,
-            style = ElementTheme.typography.fontBodyLgMedium,
-            color = ElementTheme.colors.textPrimary,
-        )
-        Spacer(modifier = Modifier.height(4.dp))
-        Text(
-            text = label,
-            style = ElementTheme.typography.fontBodySmRegular,
-            color = ElementTheme.colors.textSecondary,
-        )
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = value,
+                style = ElementTheme.typography.fontBodyLgMedium,
+                color = ElementTheme.colors.textPrimary,
+            )
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                text = label,
+                style = ElementTheme.typography.fontBodySmRegular,
+                color = ElementTheme.colors.textSecondary,
+            )
+        }
+        if (onClick != null) {
+            Icon(
+                imageVector = CompoundIcons.ChevronRight(),
+                contentDescription = null,
+                tint = ElementTheme.colors.iconSecondary,
+            )
+        }
+    }
+}
+
+@Composable
+private fun EditProfileActionRow(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    iconColor: Color,
+    text: String,
+    onClick: () -> Unit,
+    textColor: Color = ElementTheme.colors.textPrimary,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Box(
+            modifier = Modifier.size(32.dp).clip(RoundedCornerShape(9.dp)).background(iconColor),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(imageVector = icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
+        }
+        Text(text = text, style = ElementTheme.typography.fontBodyLgRegular, color = textColor, modifier = Modifier.weight(1f))
     }
 }
 
@@ -439,6 +537,52 @@ private fun EditProfileInfoDivider() {
             .height(1.dp)
             .background(ElementTheme.colors.borderDisabled)
     )
+}
+
+/** Looping muted video that fills the box (centre-crop, never stretched). [source] is a file path or a uri. */
+@Composable
+private fun CenterCropVideo(source: String, modifier: Modifier = Modifier) {
+    androidx.compose.runtime.key(source) {
+        androidx.compose.ui.viewinterop.AndroidView(
+            modifier = modifier,
+            factory = { ctx ->
+                val container = android.widget.FrameLayout(ctx)
+                container.clipChildren = true
+                val v = android.widget.VideoView(ctx)
+                container.addView(
+                    v,
+                    android.widget.FrameLayout.LayoutParams(
+                        android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                        android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                        android.view.Gravity.CENTER,
+                    ),
+                )
+                if (source.startsWith("/")) v.setVideoPath(source) else v.setVideoURI(android.net.Uri.parse(source))
+                v.setOnPreparedListener { mp ->
+                    mp.isLooping = true
+                    mp.setVolume(0f, 0f)
+                    fun fit() {
+                        val vw = mp.videoWidth
+                        val vh = mp.videoHeight
+                        val cw = container.width
+                        val ch = container.height
+                        if (vw > 0 && vh > 0 && cw > 0 && ch > 0) {
+                            val scale = kotlin.math.max(cw / vw.toFloat(), ch / vh.toFloat())
+                            val lp = v.layoutParams as android.widget.FrameLayout.LayoutParams
+                            lp.width = (vw * scale).toInt()
+                            lp.height = (vh * scale).toInt()
+                            lp.gravity = android.view.Gravity.CENTER
+                            v.layoutParams = lp
+                        }
+                    }
+                    if (container.width > 0) fit() else container.post { fit() }
+                    v.start()
+                }
+                container
+            },
+            onRelease = { (it.getChildAt(0) as? android.widget.VideoView)?.stopPlayback() },
+        )
+    }
 }
 
 @PreviewsDayNight

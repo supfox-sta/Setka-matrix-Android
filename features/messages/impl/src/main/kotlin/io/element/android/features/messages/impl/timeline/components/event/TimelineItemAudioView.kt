@@ -38,7 +38,7 @@ fun TimelineItemAudioView(
             Icon(
                 imageVector = CompoundIcons.Audio(),
                 contentDescription = null,
-                tint = ElementTheme.colors.iconPrimary,
+                tint = androidx.compose.ui.graphics.Color.White,
                 modifier = Modifier
                     .size(16.dp),
             )

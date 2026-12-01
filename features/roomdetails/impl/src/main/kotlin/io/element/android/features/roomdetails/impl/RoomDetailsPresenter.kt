@@ -123,6 +123,8 @@ class RoomDetailsPresenter(
         val contactDisplayName by remember(contactByRoomId) {
             derivedStateOf { contactByRoomId[room.roomId.value]?.displayName?.takeIf { it.isNotBlank() } }
         }
+        val contactEmail by remember(contactByRoomId) { derivedStateOf { contactByRoomId[room.roomId.value]?.email?.takeIf { it.isNotBlank() } } }
+        val contactPhone by remember(contactByRoomId) { derivedStateOf { contactByRoomId[room.roomId.value]?.phone?.takeIf { it.isNotBlank() } } }
         val roomWallpaperStyle by appPreferencesStore.getRoomWallpaperFlow(room.roomId.value).collectAsState(initial = null)
 
         fun refreshContacts() = scope.launch(dispatchers.io) {
@@ -199,6 +201,17 @@ class RoomDetailsPresenter(
                         displayName = displayName,
                         onSuccess = { refreshContacts() },
                     )
+                }
+                is RoomDetailsEvent.SaveContact -> {
+                    if (!canToggleContact) return
+                    scope.launch(dispatchers.io) {
+                        client.putContact(
+                            roomId = room.roomId,
+                            displayName = event.name,
+                            email = event.email,
+                            phone = event.phone,
+                        ).onSuccess { refreshContacts() }
+                    }
                 }
                 is RoomDetailsEvent.SetWallpaper -> {
                     scope.launch(dispatchers.io) {
@@ -278,6 +291,8 @@ class RoomDetailsPresenter(
             enableKeyShareOnInvite = enableKeyShareOnInvite,
             roomHistoryVisibility = roomInfo.historyVisibility,
             isSetkaChannel = isSetkaChannel,
+            contactEmail = contactEmail,
+            contactPhone = contactPhone,
             eventSink = ::handleEvent,
         )
     }

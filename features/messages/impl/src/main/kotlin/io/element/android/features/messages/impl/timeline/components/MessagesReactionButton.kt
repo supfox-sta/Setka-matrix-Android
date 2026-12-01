@@ -64,13 +64,13 @@ fun MessagesReactionButton(
     modifier: Modifier = Modifier,
 ) {
     val buttonColor = if (content.isHighlighted) {
-        ElementTheme.colors.bgSubtlePrimary
+        ElementTheme.colors.iconAccentPrimary.copy(alpha = 0.16f)
     } else {
         ElementTheme.colors.bgSubtleSecondary
     }
 
     val borderColor = if (content.isHighlighted) {
-        ElementTheme.colors.borderInteractivePrimary
+        ElementTheme.colors.iconAccentPrimary
     } else {
         buttonColor
     }
@@ -93,11 +93,11 @@ fun MessagesReactionButton(
             // Outer border, same colour as background
             .border(
                 BorderStroke(2.dp, ElementTheme.colors.bgCanvasDefault),
-                shape = RoundedCornerShape(corner = CornerSize(14.dp))
+                shape = RoundedCornerShape(corner = CornerSize(18.dp))
             )
             .padding(vertical = 2.dp, horizontal = 2.dp)
             // Clip click indicator inside the outer border
-            .clip(RoundedCornerShape(corner = CornerSize(12.dp)))
+            .clip(RoundedCornerShape(corner = CornerSize(16.dp)))
             .combinedClickable(
                 onClick = onClick,
                 onClickLabel = (content as? MessagesReactionsButtonContent.Reaction)?.let {
@@ -111,8 +111,8 @@ fun MessagesReactionButton(
             )
             .onKeyboardContextMenuAction(onLongClick)
             // Inner border, to highlight when selected
-            .border(BorderStroke(1.dp, borderColor), RoundedCornerShape(corner = CornerSize(12.dp)))
-            .background(buttonColor, RoundedCornerShape(corner = CornerSize(12.dp)))
+            .border(BorderStroke(1.dp, borderColor), RoundedCornerShape(corner = CornerSize(16.dp)))
+            .background(buttonColor, RoundedCornerShape(corner = CornerSize(16.dp)))
             .padding(vertical = 4.dp, horizontal = 10.dp)
             .clearAndSetSemantics {
                 contentDescription = a11yText

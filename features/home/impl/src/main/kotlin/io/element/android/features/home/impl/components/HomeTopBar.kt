@@ -140,6 +140,7 @@ fun HomeTopBar(
         HomeNavigationBarItem.Spaces -> stringResource(selectedNavigationItem.labelRes)
         HomeNavigationBarItem.Contacts -> stringResource(selectedNavigationItem.labelRes)
         HomeNavigationBarItem.Channels -> stringResource(selectedNavigationItem.labelRes)
+        HomeNavigationBarItem.Profile -> stringResource(selectedNavigationItem.labelRes)
     }
     var showAppName by remember(tabTitle) { mutableStateOf(false) }
     LaunchedEffect(tabTitle) {
@@ -242,6 +243,7 @@ fun HomeTopBar(
                     )
                     HomeNavigationBarItem.Contacts -> Unit
                     HomeNavigationBarItem.Channels -> Unit
+                    HomeNavigationBarItem.Profile -> Unit
                 }
             },
             // We want a 16dp left padding for the navigationIcon :
@@ -250,20 +252,6 @@ fun HomeTopBar(
             // 4dp extra padding using left insets
             windowInsets = WindowInsets(left = 4.dp),
         )
-        if (displayFilters) {
-            TopAppBarScrollBehaviorLayout(
-                scrollBehavior = scrollBehavior,
-                backgroundColor = searchEntryBackgroundColor,
-            ) {
-                SearchEntryRow(
-                    onClick = onToggleSearch,
-                    modifier = Modifier
-                        .padding(horizontal = 16.dp, vertical = 6.dp)
-                        .fillMaxWidth(),
-                    containerColor = searchEntryBackgroundColor.copy(alpha = 0.92f),
-                )
-            }
-        }
     }
 }
 
@@ -559,32 +547,6 @@ private fun AccountIcon(
         expanded = showMenu,
         onDismissRequest = { showMenu = false },
     ) {
-        DropdownMenuItem(
-            text = { Text(stringResource(R.string.screen_home_my_profile_title)) },
-            onClick = {
-                showMenu = false
-                onOpenMyProfile()
-            },
-            leadingIcon = {
-                Icon(
-                    imageVector = CompoundIcons.UserProfile(),
-                    contentDescription = null,
-                )
-            },
-        )
-        DropdownMenuItem(
-            text = { Text(stringResource(R.string.screen_home_menu_contacts)) },
-            onClick = {
-                showMenu = false
-                onOpenContacts()
-            },
-            leadingIcon = {
-                Icon(
-                    imageVector = CompoundIcons.UserProfile(),
-                    contentDescription = null,
-                )
-            },
-        )
         DropdownMenuItem(
             text = { Text(stringResource(R.string.screen_home_menu_setka_plus)) },
             onClick = {

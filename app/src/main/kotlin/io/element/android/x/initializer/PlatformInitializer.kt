@@ -31,13 +31,20 @@ class PlatformInitializer : Initializer<Unit> {
         Timber.plant(tracingService.createTimberTree(ELEMENT_X_TARGET))
         val preferencesStore = appBindings.preferencesStore()
         val featureFlagService = appBindings.featureFlagService()
-        val logLevel = runBlocking { preferencesStore.getTracingLogLevelFlow().first() }
+        // Setka: read the three startup settings with a single runBlocking.
+        val (logLevel, printLogs, logPacks) = runBlocking {
+            Triple(
+                preferencesStore.getTracingLogLevelFlow().first(),
+                featureFlagService.isFeatureEnabled(FeatureFlags.PrintLogsToLogcat),
+                preferencesStore.getTracingLogPacksFlow().first(),
+            )
+        }
         val tracingConfiguration = TracingConfiguration(
-            writesToLogcat = runBlocking { featureFlagService.isFeatureEnabled(FeatureFlags.PrintLogsToLogcat) },
+            writesToLogcat = printLogs,
             writesToFilesConfiguration = bugReporter.createWriteToFilesConfiguration(),
             logLevel = logLevel,
             extraTargets = listOf(ELEMENT_X_TARGET),
-            traceLogPacks = runBlocking { preferencesStore.getTracingLogPacksFlow().first() },
+            traceLogPacks = logPacks,
             sdkSentryDsn = appBindings.sentrySdkDsn()?.value?.takeIf { it.isNotBlank() },
         )
         bugReporter.setCurrentTracingLogLevel(logLevel.name)

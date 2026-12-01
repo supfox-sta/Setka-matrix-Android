@@ -319,6 +319,14 @@ class InMemoryAppPreferencesStore(
         return customizationDefaultRoomWallpaperStyle
     }
 
+    private val fastReactionEmoji = MutableStateFlow("❤️")
+
+    override suspend fun setFastReactionEmoji(emoji: String) {
+        fastReactionEmoji.value = emoji
+    }
+
+    override fun getFastReactionEmojiFlow(): Flow<String> = fastReactionEmoji
+
     override suspend fun setCustomizationEnableChatAnimations(enabled: Boolean) {
         customizationEnableChatAnimations.value = enabled
     }

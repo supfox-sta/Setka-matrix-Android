@@ -30,6 +30,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
 private val developerModeKey = booleanPreferencesKey("developerMode")
+private val fastReactionEmojiKey = stringPreferencesKey("setkaFastReactionEmoji")
 private val customElementCallBaseUrlKey = stringPreferencesKey("elementCallBaseUrl")
 private val themeKey = stringPreferencesKey("theme")
 private val hideInviteAvatarsKey = booleanPreferencesKey("hideInviteAvatars")
@@ -551,6 +552,14 @@ class DefaultAppPreferencesStore(
 
     override fun getCustomizationDefaultRoomWallpaperStyleFlow(): Flow<String?> {
         return store.data.map { prefs -> prefs[customizationDefaultRoomWallpaperStyleKey] }
+    }
+
+    override suspend fun setFastReactionEmoji(emoji: String) {
+        store.edit { prefs -> prefs[fastReactionEmojiKey] = emoji }
+    }
+
+    override fun getFastReactionEmojiFlow(): Flow<String> {
+        return store.data.map { prefs -> prefs[fastReactionEmojiKey] ?: "❤️" }
     }
 
     override suspend fun setCustomizationEnableChatAnimations(enabled: Boolean) {

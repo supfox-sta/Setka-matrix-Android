@@ -13,6 +13,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.CreateDocument
 import androidx.activity.result.contract.ActivityResultContracts.OpenDocument
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Arrangement
@@ -41,6 +42,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -48,6 +50,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
@@ -78,8 +81,6 @@ private enum class CustomizationCategory(val title: String) {
     Chat("Дизайн чата"),
     Calls("Звонки"),
     Wallpapers("Обои чатов"),
-    TextSize("Размер сообщений"),
-    Optimization("Оптимизация"),
     ImportExport("Импорт / Экспорт"),
 }
 
@@ -151,9 +152,125 @@ private data class ThemePreset(
     val outgoingGradient: String?,
     val homeBackground: String,
     val wallpaperStyle: String,
+    val stock: Boolean = false,
+    val resetFirst: Boolean = false,
 )
 
 private val themePresets = listOf(
+    ThemePreset(
+        title = "Стандартная",
+        themeMode = "System",
+        accent = "#E5282E",
+        topBarBg = "#FFFFFF",
+        topBarText = "#1A1A1A",
+        composerBg = "#FFFFFF",
+        serviceBubble = "#EEEEEE",
+        serviceText = "#444444",
+        incomingBubble = "#FFFFFF",
+        outgoingBubble = "#FBD3D5",
+        incomingGradient = null,
+        outgoingGradient = null,
+        homeBackground = "#F4F4F4",
+        wallpaperStyle = RoomWallpaperStyles.LIGHT,
+        stock = true,
+    ),
+    ThemePreset(
+        title = "Сетка",
+        themeMode = "Dark",
+        accent = "#E5282E",
+        topBarBg = "#1C1416",
+        topBarText = "#FFFFFF",
+        composerBg = "#1F171A",
+        serviceBubble = "#3A2A2E",
+        serviceText = "#F3D9DC",
+        incomingBubble = "#2A1F22",
+        outgoingBubble = "#8E1F27",
+        incomingGradient = "#3A2A2E",
+        outgoingGradient = "#C7343C",
+        homeBackground = "#120D0F",
+        wallpaperStyle = RoomWallpaperStyles.DARK,
+        resetFirst = true,
+    ),
+    ThemePreset(
+        title = "Сетка светлая",
+        themeMode = "Light",
+        accent = "#D6242B",
+        topBarBg = "#FFFFFF",
+        topBarText = "#1A1A1A",
+        composerBg = "#FFFFFF",
+        serviceBubble = "#F1E1E2",
+        serviceText = "#3A1A1D",
+        incomingBubble = "#FFFFFF",
+        outgoingBubble = "#FBD3D5",
+        incomingGradient = "#F5F5F5",
+        outgoingGradient = "#F6B5B8",
+        homeBackground = "#F4EFEF",
+        wallpaperStyle = RoomWallpaperStyles.LIGHT,
+    ),
+    ThemePreset(
+        title = "Мята",
+        themeMode = "Light",
+        accent = "#1FA67A",
+        topBarBg = "#E9F8F1",
+        topBarText = "#10372A",
+        composerBg = "#F4FCF8",
+        serviceBubble = "#CFEBDD",
+        serviceText = "#14402F",
+        incomingBubble = "#FFFFFF",
+        outgoingBubble = "#C9F1DC",
+        incomingGradient = "#F0FAF5",
+        outgoingGradient = "#9FE3C2",
+        homeBackground = "#EAF6F0",
+        wallpaperStyle = RoomWallpaperStyles.LIGHT,
+    ),
+    ThemePreset(
+        title = "Лаванда",
+        themeMode = "Light",
+        accent = "#7B61FF",
+        topBarBg = "#F0ECFF",
+        topBarText = "#2A2159",
+        composerBg = "#F8F6FF",
+        serviceBubble = "#DDD5FF",
+        serviceText = "#2F2663",
+        incomingBubble = "#FFFFFF",
+        outgoingBubble = "#DCD3FF",
+        incomingGradient = "#F4F1FF",
+        outgoingGradient = "#BFB0FF",
+        homeBackground = "#F2EFFF",
+        wallpaperStyle = RoomWallpaperStyles.LIGHT,
+    ),
+    ThemePreset(
+        title = "Мокко",
+        themeMode = "Dark",
+        accent = "#D2A679",
+        topBarBg = "#2A211B",
+        topBarText = "#F5EBDD",
+        composerBg = "#30261F",
+        serviceBubble = "#43352B",
+        serviceText = "#EBDCC8",
+        incomingBubble = "#3A2E25",
+        outgoingBubble = "#6B4E37",
+        incomingGradient = "#4A3A2E",
+        outgoingGradient = "#8A6646",
+        homeBackground = "#1B1511",
+        wallpaperStyle = RoomWallpaperStyles.DARK,
+    ),
+    ThemePreset(
+        title = "Сумерки",
+        themeMode = "Dark",
+        accent = "#A78BFA",
+        topBarBg = "#1D1A2E",
+        topBarText = "#EDE9FE",
+        composerBg = "#221F36",
+        serviceBubble = "#332E52",
+        serviceText = "#DDD6FE",
+        incomingBubble = "#2A2645",
+        outgoingBubble = "#4C3F8F",
+        incomingGradient = "#3A3563",
+        outgoingGradient = "#6D5BD0",
+        homeBackground = "#131122",
+        wallpaperStyle = RoomWallpaperStyles.DARK,
+    ),
     ThemePreset(
         title = "Арктика",
         themeMode = "Dark",
@@ -281,7 +398,7 @@ fun CustomizationView(
     modifier: Modifier = Modifier,
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
-    var selectedCategory by remember { mutableStateOf(CustomizationCategory.Themes) }
+    var selectedCategory by remember { mutableStateOf<CustomizationCategory?>(null) }
     var selectedPreviewTarget by remember { mutableStateOf(PreviewColorTarget.Accent) }
     var showColorPicker by remember { mutableStateOf(false) }
     var colorPickerTarget by remember { mutableStateOf<ColorPickerTarget>(ColorPickerTarget.PreviewElement) }
@@ -365,15 +482,23 @@ fun CustomizationView(
             selectedTarget = selectedPreviewTarget,
             onSelectTarget = { selectedPreviewTarget = it },
         )
-        CategorySelector(
-            selected = selectedCategory,
-            onSelected = { selectedCategory = it },
-        )
+        androidx.activity.compose.BackHandler(enabled = selectedCategory != null) { selectedCategory = null }
+        if (selectedCategory == null) {
+            QuickChatSettings(
+                state = state,
+                onOpenWallpapers = { selectedCategory = CustomizationCategory.Wallpapers },
+                onOpenColors = { selectedCategory = CustomizationCategory.Themes },
+            )
+            CategoryMenu(onSelected = { selectedCategory = it })
+        } else {
+            CategoryBackRow(title = selectedCategory?.title.orEmpty(), onBack = { selectedCategory = null })
+        }
 
         when (selectedCategory) {
+            null -> Unit
             CustomizationCategory.Themes -> {
-                ThemeModeSection(state)
                 ThemePresetsSection(state)
+                ThemeModeSection(state)
                 ColorTargetSection(
                     state = state,
                     selectedTarget = selectedPreviewTarget,
@@ -410,8 +535,6 @@ fun CustomizationView(
                 )
             }
 
-            CustomizationCategory.TextSize -> MessageSizeSection(state)
-            CustomizationCategory.Optimization -> OptimizationSection(state)
             CustomizationCategory.ImportExport -> {
                 ImportExportSection(
                     onExport = { exportLauncher.launch("setka-theme-${System.currentTimeMillis()}.setkathemes") },
@@ -442,26 +565,122 @@ fun CustomizationView(
 }
 
 @Composable
-private fun CategorySelector(
-    selected: CustomizationCategory,
-    onSelected: (CustomizationCategory) -> Unit,
+private fun QuickChatSettings(
+    state: CustomizationState,
+    onOpenWallpapers: () -> Unit,
+    onOpenColors: () -> Unit,
 ) {
-    PreferenceCategory(title = "Категории") {
-        LazyRow(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            items(CustomizationCategory.entries) { category ->
-                ChoiceTile(
-                    modifier = Modifier.widthIn(min = 130.dp),
-                    text = category.title,
-                    selected = selected == category,
-                    onClick = { onSelected(category) },
-                )
+    val isDark = state.themeMode == "Dark"
+    PreferenceCategory(title = "Размер текста сообщений") {
+        SliderPreference(
+            title = "Размер текста",
+            valueText = "${kotlin.math.round(16f * state.messageScale).toInt()}",
+            value = state.messageScale,
+            range = 0.85f..1.40f,
+            onValueChange = { state.eventSink(CustomizationEvents.SetMessageScale(it)) },
+        )
+        QuickActionRow(CompoundIcons.Image(), "Изменить обои", onOpenWallpapers, androidx.compose.ui.graphics.Color(0xFF9B59F0))
+        QuickActionRow(CompoundIcons.Edit(), "Настройки цветов темы", onOpenColors, androidx.compose.ui.graphics.Color(0xFFE53935))
+        QuickActionRow(
+            CompoundIcons.Settings(),
+            if (isDark) "Переключить на дневную тему" else "Переключить на тёмную тему",
+            { state.eventSink(CustomizationEvents.SetThemeMode(if (isDark) "Light" else "Dark")) },
+            androidx.compose.ui.graphics.Color(0xFF5E5CE6),
+        )
+    }
+    PreferenceCategory(title = "Углы блоков с сообщениями") {
+        SliderPreference(
+            title = "Скругление",
+            valueText = "${state.bubbleRadiusDp}",
+            value = state.bubbleRadiusDp.toFloat(),
+            range = 4f..28f,
+            onValueChange = { state.eventSink(CustomizationEvents.SetBubbleRadius(it.toInt())) },
+        )
+    }
+}
+
+@Composable
+private fun SettingIconBadge(icon: androidx.compose.ui.graphics.vector.ImageVector, color: androidx.compose.ui.graphics.Color) {
+    Box(
+        modifier = Modifier
+            .size(32.dp)
+            .clip(RoundedCornerShape(9.dp))
+            .background(color),
+        contentAlignment = Alignment.Center,
+    ) {
+        androidx.compose.material3.Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = androidx.compose.ui.graphics.Color.White,
+            modifier = Modifier.size(20.dp),
+        )
+    }
+}
+
+@Composable
+private fun QuickActionRow(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    text: String,
+    onClick: () -> Unit,
+    color: androidx.compose.ui.graphics.Color = androidx.compose.ui.graphics.Color(0xFFE53935),
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 11.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        SettingIconBadge(icon, color)
+        Text(
+            text = text,
+            color = ElementTheme.colors.textPrimary,
+            style = ElementTheme.typography.fontBodyLgRegular,
+            modifier = Modifier.weight(1f),
+        )
+        androidx.compose.material3.Icon(
+            imageVector = CompoundIcons.ChevronRight(),
+            contentDescription = null,
+            tint = ElementTheme.colors.iconSecondary,
+            modifier = Modifier.size(20.dp),
+        )
+    }
+}
+
+@Composable
+private fun CategoryMenu(onSelected: (CustomizationCategory) -> Unit) {
+    PreferenceCategory(title = "Разделы") {
+        CustomizationCategory.entries.forEach { category ->
+            val (icon, color) = when (category) {
+                CustomizationCategory.Themes -> CompoundIcons.Edit() to androidx.compose.ui.graphics.Color(0xFFE53935)
+                CustomizationCategory.Chat -> CompoundIcons.Chat() to androidx.compose.ui.graphics.Color(0xFF2F8CF4)
+                CustomizationCategory.Calls -> CompoundIcons.VoiceCallSolid() to androidx.compose.ui.graphics.Color(0xFF34C759)
+                CustomizationCategory.Wallpapers -> CompoundIcons.Image() to androidx.compose.ui.graphics.Color(0xFF9B59F0)
+                CustomizationCategory.ImportExport -> CompoundIcons.ShareAndroid() to androidx.compose.ui.graphics.Color(0xFFFF9500)
             }
+            QuickActionRow(icon = icon, text = category.title, color = color, onClick = { onSelected(category) })
         }
+    }
+}
+
+@Composable
+private fun CategoryBackRow(title: String, onBack: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onBack)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        androidx.compose.material3.Icon(
+            imageVector = CompoundIcons.ChevronLeft(),
+            contentDescription = null,
+            tint = ElementTheme.colors.iconAccentPrimary,
+            modifier = Modifier.size(22.dp),
+        )
+        Text(text = title, color = ElementTheme.colors.textPrimary, style = ElementTheme.typography.fontHeadingSmMedium)
     }
 }
 
@@ -506,30 +725,109 @@ private fun RowScope.ThemeButton(
 
 @Composable
 private fun ThemePresetsSection(state: CustomizationState) {
-    PreferenceCategory(title = "Пресеты цветов") {
-        SectionHint("Готовые сочетания меняют интерфейс целиком, не только акцент.")
-        themePresets.forEach { preset ->
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    ColorSwatch(color = parseSetkaColorOrNull(preset.accent) ?: ElementTheme.colors.bgActionPrimaryRest)
-                    Text(modifier = Modifier.padding(start = 10.dp), text = preset.title)
+    PreferenceCategory(title = "Цветовая тема") {
+        SectionHint("Нажмите на тему — весь чат перекрасится сразу. Выбранная тема обведена.")
+        LazyRow(
+            modifier = Modifier.fillMaxWidth(),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            items(themePresets) { preset ->
+                val selected = if (preset.stock) {
+                    state.accentColorHex == null && state.outgoingBubbleColorHex == null
+                } else {
+                    state.accentColorHex.equals(preset.accent, ignoreCase = true) &&
+                        (preset.resetFirst || state.outgoingBubbleColorHex.equals(preset.outgoingBubble, ignoreCase = true))
                 }
-                Button(
-                    onClick = { applyPreset(state, preset) },
-                    text = "Применить",
-                )
+                ThemePresetCard(preset = preset, selected = selected, onClick = { applyPreset(state, preset) })
             }
         }
     }
 }
 
+@Composable
+private fun ThemePresetCard(preset: ThemePreset, selected: Boolean, onClick: () -> Unit) {
+    fun c(hex: String?, fallback: Color) = parseSetkaColorOrNull(hex ?: "") ?: fallback
+    val accent = c(preset.accent, Color(0xFFE5282E))
+    Column(
+        modifier = Modifier.width(104.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(150.dp)
+                .clip(RoundedCornerShape(18.dp))
+                .background(c(preset.homeBackground, Color.DarkGray))
+                .border(
+                    width = if (selected) 3.dp else 1.dp,
+                    color = if (selected) accent else Color.Gray.copy(alpha = 0.35f),
+                    shape = RoundedCornerShape(18.dp),
+                )
+                .clickable(onClick = onClick),
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(22.dp)
+                    .background(c(preset.topBarBg, Color.Gray)),
+            )
+            Box(
+                modifier = Modifier
+                    .padding(start = 8.dp, top = 34.dp)
+                    .size(width = 58.dp, height = 22.dp)
+                    .clip(RoundedCornerShape(topStart = 10.dp, topEnd = 10.dp, bottomEnd = 10.dp, bottomStart = 3.dp))
+                    .background(c(preset.incomingBubble, Color.White)),
+            )
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(end = 8.dp, top = 62.dp)
+                    .size(width = 66.dp, height = 22.dp)
+                    .clip(RoundedCornerShape(topStart = 10.dp, topEnd = 10.dp, bottomStart = 10.dp, bottomEnd = 3.dp))
+                    .background(c(preset.outgoingBubble, accent)),
+            )
+            Box(
+                modifier = Modifier
+                    .padding(start = 8.dp, top = 90.dp)
+                    .size(width = 46.dp, height = 18.dp)
+                    .clip(RoundedCornerShape(topStart = 10.dp, topEnd = 10.dp, bottomEnd = 10.dp, bottomStart = 3.dp))
+                    .background(c(preset.incomingBubble, Color.White)),
+            )
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .height(24.dp)
+                    .background(c(preset.composerBg, Color.Gray)),
+            )
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(end = 8.dp, bottom = 5.dp)
+                    .size(14.dp)
+                    .clip(CircleShape)
+                    .background(accent),
+            )
+        }
+        Text(
+            modifier = Modifier.padding(top = 6.dp),
+            text = preset.title,
+        )
+    }
+}
+
 private fun applyPreset(state: CustomizationState, preset: ThemePreset) {
+    if (preset.stock) {
+        state.eventSink(CustomizationEvents.ResetToDefault)
+        return
+    }
+    if (preset.resetFirst) {
+        // "Сетка" is the standard look with the red Setka accent.
+        state.eventSink(CustomizationEvents.ResetToDefault)
+        state.eventSink(CustomizationEvents.SetAccentColorHex(preset.accent))
+        return
+    }
     state.eventSink(CustomizationEvents.SetThemeMode(preset.themeMode))
     state.eventSink(CustomizationEvents.SetAccentColorHex(preset.accent))
     state.eventSink(CustomizationEvents.SetTopBarBackgroundColorHex(preset.topBarBg))
@@ -777,35 +1075,40 @@ private fun AdvancedChatAppearanceSection(state: CustomizationState) {
     PreferenceCategory(title = "Дополнительно") {
         SectionHint("Тонкая настройка параметров отображения чата.")
         SliderPreference(
-            title = "Скругление bubble",
+            title = "Скругление сообщений",
+            description = "Насколько круглые углы у сообщений. 4 — почти прямоугольник, 28 — «таблетка».",
             valueText = "${state.bubbleRadiusDp}dp",
             value = state.bubbleRadiusDp.toFloat(),
             range = 4f..28f,
             onValueChange = { state.eventSink(CustomizationEvents.SetBubbleRadius(it.toInt())) },
         )
         SliderPreference(
-            title = "Ширина bubble",
+            title = "Ширина сообщений",
+            description = "Максимальная ширина сообщения от ширины экрана. Меньше — больше места по бокам, больше — длинные строки.",
             valueText = "${state.bubbleWidthPercent}%",
             value = state.bubbleWidthPercent.toFloat(),
             range = 55f..95f,
             onValueChange = { state.eventSink(CustomizationEvents.SetBubbleWidthPercent(it.toInt())) },
         )
         SliderPreference(
-            title = "Затемнение таймлайна",
+            title = "Затемнение обоев",
+            description = "Затемняет обои под сообщениями, чтобы текст лучше читался на ярких картинках. 0 — без затемнения.",
             valueText = "${state.timelineOverlayOpacityPercent}%",
             value = state.timelineOverlayOpacityPercent.toFloat(),
             range = 0f..80f,
             onValueChange = { state.eventSink(CustomizationEvents.SetTimelineOverlayOpacityPercent(it.toInt())) },
         )
         SliderPreference(
-            title = "Непрозрачность композера",
+            title = "Фон поля ввода",
+            description = "Насколько видны обои за полем ввода. 100 — сплошной фон, 0 — полностью прозрачный.",
             valueText = "${state.composerBackgroundOpacityPercent}%",
             value = state.composerBackgroundOpacityPercent.toFloat(),
             range = 0f..100f,
             onValueChange = { state.eventSink(CustomizationEvents.SetComposerBackgroundOpacityPercent(it.toInt())) },
         )
         SwitchPreference(
-            title = "Прозрачный композер",
+            title = "Прозрачное поле ввода",
+            description = "Поле ввода без фона: видны только текст и кнопки.",
             checked = state.composerBackgroundOpacityPercent == 0,
             onCheckedChange = { isTransparent ->
                 state.eventSink(
@@ -817,6 +1120,7 @@ private fun AdvancedChatAppearanceSection(state: CustomizationState) {
         )
         SwitchPreference(
             title = "Показывать статус шифрования",
+            description = "Значок замка у сообщений: зашифровано или нет.",
             checked = state.showEncryptionStatus,
             onCheckedChange = { state.eventSink(CustomizationEvents.SetShowEncryptionStatus(it)) },
         )
@@ -972,18 +1276,47 @@ private fun OptimizationSection(state: CustomizationState) {
                 )
             }
         }
+        androidx.compose.foundation.layout.Column(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+        ) {
+            Text(text = "Быстрая реакция (двойной тап по сообщению)")
+            androidx.compose.foundation.layout.Row(
+                modifier = Modifier.padding(top = 8.dp),
+                horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
+            ) {
+                listOf("❤️", "👍", "😂", "🔥", "😮", "😢").forEach { emoji ->
+                    val selected = state.fastReactionEmoji == emoji
+                    androidx.compose.foundation.layout.Box(
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clip(androidx.compose.foundation.shape.CircleShape)
+                            .background(
+                                if (selected) ElementTheme.colors.bgActionPrimaryRest.copy(alpha = 0.35f)
+                                else ElementTheme.colors.bgSubtleSecondary
+                            )
+                            .clickable { state.eventSink(CustomizationEvents.SetFastReactionEmoji(emoji)) },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(text = emoji)
+                    }
+                }
+            }
+        }
         SwitchPreference(
             title = "Анимации в чате",
+            description = "Плавное появление сообщений и переходы. Выключите, если приложение тормозит.",
             checked = state.enableChatAnimations,
             onCheckedChange = { state.eventSink(CustomizationEvents.SetEnableChatAnimations(it)) },
         )
         SwitchPreference(
             title = "Blur-эффекты",
+            description = "Размытие за меню и панелями. Красиво, но нагружает слабые телефоны.",
             checked = state.enableBlurEffects,
             onCheckedChange = { state.eventSink(CustomizationEvents.SetEnableBlurEffects(it)) },
         )
         SliderPreference(
             title = "Сообщений при открытии",
+            description = "Сколько сообщений грузится сразу при входе в чат. Меньше — быстрее открывается, больше — меньше подгрузок при прокрутке.",
             valueText = state.initialTimelineItemCount.toString(),
             value = state.initialTimelineItemCount.toFloat(),
             range = 5f..50f,
@@ -1065,136 +1398,189 @@ private fun ChatPreviewCard(
         Modifier.background(wallpaperGradient, RoundedCornerShape(16.dp))
     }
 
+    val animSpec = androidx.compose.animation.core.tween<Color>(350)
+    val topBarAnimated by androidx.compose.animation.animateColorAsState(topBarColor, animSpec, label = "pvTop")
+    val incomingAnimated by androidx.compose.animation.animateColorAsState(incomingBubbleFrom, animSpec, label = "pvIn")
+    val outgoingAnimated by androidx.compose.animation.animateColorAsState(outgoingBubbleFrom, animSpec, label = "pvOut")
+    val composerAnimated by androidx.compose.animation.animateColorAsState(composerColor, animSpec, label = "pvComposer")
+    val small = ElementTheme.typography.fontBodyXsRegular
+
     PreferenceCategory(title = "Превью") {
         Box(
             modifier = Modifier
                 .padding(horizontal = 16.dp)
                 .fillMaxWidth()
                 .height(420.dp)
+                .clip(RoundedCornerShape(18.dp))
                 .then(previewBackgroundModifier),
         ) {
             if (customWallpaperUri != null) {
                 AsyncImage(
                     model = customWallpaperUri,
                     contentDescription = null,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(420.dp)
-                        .background(Color.Transparent),
+                    contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
                 )
             }
-            Column {
+            Column(modifier = Modifier.fillMaxSize()) {
+                // Top bar: avatar, name, status, call/menu glyphs
                 Row(
                     modifier = Modifier
+                        .padding(8.dp)
                         .fillMaxWidth()
+                        .clip(RoundedCornerShape(26.dp))
+                        .background(topBarAnimated)
                         .clickable { onSelectTarget(PreviewColorTarget.TopBar) }
-                        .background(topBarColor)
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Text(
-                        text = "Kozlik",
-                        color = topBarTextColor,
-                        modifier = Modifier.clickable { onSelectTarget(PreviewColorTarget.TopBarText) },
-                    )
-                    Text(
-                        text = if (selectedTarget == PreviewColorTarget.TopBar || selectedTarget == PreviewColorTarget.TopBarText) "●" else "",
-                        color = topBarTextColor,
-                    )
+                    Box(
+                        modifier = Modifier.size(34.dp).clip(CircleShape).background(accentColor),
+                        contentAlignment = Alignment.Center,
+                    ) { Text(text = "К", color = Color.White) }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Kozlik",
+                            color = topBarTextColor,
+                            modifier = Modifier.clickable { onSelectTarget(PreviewColorTarget.TopBarText) },
+                        )
+                        PreviewStatusText(color = topBarTextColor.copy(alpha = 0.65f), style = small)
+                    }
+                    androidx.compose.material3.Icon(CompoundIcons.VoiceCall(), null, tint = topBarTextColor, modifier = Modifier.size(22.dp))
+                    androidx.compose.material3.Icon(CompoundIcons.OverflowVertical(), null, tint = topBarTextColor, modifier = Modifier.size(22.dp))
                 }
-
                 Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth().weight(1f).padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     Surface(
                         shape = RoundedCornerShape(12.dp),
                         color = serviceBubbleColor,
-                        modifier = Modifier.clickable { onSelectTarget(PreviewColorTarget.ServiceBubble) },
+                        modifier = Modifier.align(Alignment.CenterHorizontally).clickable { onSelectTarget(PreviewColorTarget.ServiceBubble) },
                     ) {
                         Text(
                             modifier = Modifier
-                                .padding(horizontal = 10.dp, vertical = 6.dp)
+                                .padding(horizontal = 10.dp, vertical = 3.dp)
                                 .clickable { onSelectTarget(PreviewColorTarget.ServiceText) },
-                            text = "Сегодня • Сервисное событие",
+                            text = "Сегодня",
+                            style = small,
                             color = serviceTextColor,
                         )
                     }
-
                     Surface(
                         modifier = Modifier.fillMaxWidth(bubbleWidth),
-                        color = incomingBubbleFrom,
+                        color = incomingAnimated,
                         shape = RoundedCornerShape(state.bubbleRadiusDp.dp),
                     ) {
                         Column(
                             modifier = Modifier
-                                .background(
-                                    brush = incomingBubbleTo?.let { Brush.verticalGradient(listOf(incomingBubbleFrom, it)) }
-                                        ?: Brush.verticalGradient(listOf(incomingBubbleFrom, incomingBubbleFrom))
-                                )
-                                .padding(horizontal = 10.dp, vertical = 8.dp)
-                                .clickable { onSelectTarget(PreviewColorTarget.IncomingBubble) },
+                                .background(incomingBubbleTo?.let { Brush.linearGradient(listOf(incomingAnimated, it)) }
+                                    ?: Brush.verticalGradient(listOf(incomingAnimated, incomingAnimated)))
+                                .clickable { onSelectTarget(PreviewColorTarget.IncomingBubble) }
+                                .padding(horizontal = 10.dp, vertical = 6.dp),
                         ) {
-                            Text(text = "Пример сообщения с ссылкой:", style = previewTextStyle)
-                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(text = "Привет! Как тебе новая тема?", style = previewTextStyle)
                             Text(
-                                text = "https://setka-matrix.ru",
+                                text = "12:41",
+                                style = small,
+                                color = ElementTheme.colors.textSecondary,
+                                modifier = Modifier.align(Alignment.End),
+                            )
+                        }
+                    }
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(bubbleWidth).align(Alignment.End),
+                        color = outgoingAnimated,
+                        shape = RoundedCornerShape(state.bubbleRadiusDp.dp),
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .background(outgoingBubbleTo?.let { Brush.linearGradient(listOf(outgoingAnimated, it)) }
+                                    ?: Brush.verticalGradient(listOf(outgoingAnimated, outgoingAnimated)))
+                                .clickable { onSelectTarget(PreviewColorTarget.OutgoingBubble) }
+                                .padding(horizontal = 10.dp, vertical = 6.dp),
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .padding(bottom = 4.dp)
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .background(accentColor.copy(alpha = 0.15f))
+                                    .padding(end = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Box(Modifier.width(3.dp).height(30.dp).background(accentColor))
+                                Column(Modifier.padding(start = 6.dp, top = 2.dp, bottom = 2.dp)) {
+                                    Text(text = "Kozlik", color = accentColor, style = small.copy(fontWeight = FontWeight.SemiBold))
+                                    Text(text = "Привет! Как тебе новая тема?", style = small, maxLines = 1)
+                                }
+                            }
+                            Text(text = "Выглядит отлично, ссылка: ", style = previewTextStyle)
+                            Text(
+                                text = "setka-matrix.ru",
                                 color = accentColor,
                                 style = previewTextStyle,
                                 textDecoration = TextDecoration.Underline,
                                 modifier = Modifier.clickable { onSelectTarget(PreviewColorTarget.Accent) },
                             )
-                            Spacer(modifier = Modifier.height(2.dp))
                             Text(
-                                text = "Градиент",
-                                style = ElementTheme.typography.fontBodyXsRegular,
+                                text = "12:42 ✓✓",
+                                style = small,
                                 color = ElementTheme.colors.textSecondary,
-                                modifier = Modifier.clickable { onSelectTarget(PreviewColorTarget.IncomingGradient) },
+                                modifier = Modifier.align(Alignment.End),
                             )
                         }
                     }
-
                     Surface(
-                        modifier = Modifier.fillMaxWidth((bubbleWidth - 0.06f).coerceAtLeast(0.5f)).align(Alignment.End),
-                        color = outgoingBubbleFrom,
+                        modifier = Modifier.fillMaxWidth(bubbleWidth * 0.8f),
+                        color = incomingAnimated,
                         shape = RoundedCornerShape(state.bubbleRadiusDp.dp),
                     ) {
-                        Column(
+                        Row(
                             modifier = Modifier
-                                .background(
-                                    brush = outgoingBubbleTo?.let { Brush.verticalGradient(listOf(outgoingBubbleFrom, it)) }
-                                        ?: Brush.verticalGradient(listOf(outgoingBubbleFrom, outgoingBubbleFrom))
-                                )
-                                .padding(horizontal = 10.dp, vertical = 8.dp)
-                                .clickable { onSelectTarget(PreviewColorTarget.OutgoingBubble) },
+                                .background(incomingBubbleTo?.let { Brush.linearGradient(listOf(incomingAnimated, it)) }
+                                    ?: Brush.verticalGradient(listOf(incomingAnimated, incomingAnimated)))
+                                .clickable { onSelectTarget(PreviewColorTarget.IncomingBubble) }
+                                .padding(horizontal = 10.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            Text(
-                                text = "Второе сообщение для проверки размеров",
-                                style = previewTextStyle,
-                            )
-                            Spacer(modifier = Modifier.height(2.dp))
-                            Text(
-                                text = "Градиент",
-                                style = ElementTheme.typography.fontBodyXsRegular,
-                                color = ElementTheme.colors.textSecondary,
-                                modifier = Modifier.clickable { onSelectTarget(PreviewColorTarget.OutgoingGradient) },
-                            )
+                            Box(
+                                modifier = Modifier.size(30.dp).clip(CircleShape).background(accentColor),
+                                contentAlignment = Alignment.Center,
+                            ) { Text(text = "▶", color = Color.White, style = small) }
+                            PreviewWaveform(color = accentColor, modifier = Modifier.weight(1f))
+                            Text(text = "0:07", style = small, color = ElementTheme.colors.textSecondary)
                         }
                     }
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(accentColor.copy(alpha = 0.18f))
+                            .padding(horizontal = 8.dp, vertical = 2.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Text(text = "❤️", style = small)
+                        Text(text = "2", style = small, color = accentColor)
+                    }
                 }
-                Spacer(modifier = Modifier.weight(1f))
-
-                Box(
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .background(composerAnimated)
                         .clickable { onSelectTarget(PreviewColorTarget.Composer) }
-                        .background(composerColor)
-                    .padding(horizontal = 12.dp, vertical = 12.dp),
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Text(text = "Введите сообщение...", color = ElementTheme.colors.textSecondary, style = previewTextStyle)
+                    androidx.compose.material3.Icon(CompoundIcons.Attachment(), null, tint = ElementTheme.colors.iconSecondary, modifier = Modifier.size(22.dp))
+                    Text(
+                        text = "Сообщение",
+                        color = ElementTheme.colors.textSecondary,
+                        style = previewTextStyle,
+                        modifier = Modifier.weight(1f),
+                    )
+                    androidx.compose.material3.Icon(CompoundIcons.MicOnSolid(), null, tint = accentColor, modifier = Modifier.size(22.dp))
                 }
             }
         }
@@ -1226,21 +1612,25 @@ private fun CallsAppearanceSection(state: CustomizationState) {
         }
         SwitchPreference(
             title = "Размытие панелей звонка",
+            description = "Полупрозрачные размытые кнопки на экране звонка.",
             checked = state.enableBlurEffects,
             onCheckedChange = { state.eventSink(CustomizationEvents.SetEnableBlurEffects(it)) },
         )
         SwitchPreference(
             title = "Анимации в звонке",
+            description = "Пульсация аватара и плавные переходы на экране звонка.",
             checked = state.enableChatAnimations,
             onCheckedChange = { state.eventSink(CustomizationEvents.SetEnableChatAnimations(it)) },
         )
         SwitchPreference(
             title = "Тихая связь по умолчанию",
+            description = "Звонок начинается через разговорный динамик (у уха), а не через громкую связь.",
             checked = state.callPreferEarpieceByDefault,
             onCheckedChange = { state.eventSink(CustomizationEvents.SetCallPreferEarpieceByDefault(it)) },
         )
         SwitchPreference(
             title = "Датчик приближения",
+            description = "Экран гаснет, когда вы подносите телефон к уху во время звонка.",
             checked = state.callProximitySensorEnabled,
             onCheckedChange = { state.eventSink(CustomizationEvents.SetCallProximitySensorEnabled(it)) },
         )
@@ -1297,23 +1687,38 @@ private fun SliderPreference(
     value: Float,
     range: ClosedFloatingPointRange<Float>,
     onValueChange: (Float) -> Unit,
+    description: String? = null,
 ) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 8.dp),
     ) {
-        Text(text = title)
-        Text(
-            text = valueText,
-            style = ElementTheme.typography.fontBodySmRegular,
-            color = ElementTheme.colors.textSecondary,
-        )
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(text = title)
+            Text(
+                text = valueText,
+                style = ElementTheme.typography.fontBodyMdMedium,
+                color = ElementTheme.colors.iconAccentPrimary,
+            )
+        }
+        if (description != null) {
+            Text(
+                text = description,
+                style = ElementTheme.typography.fontBodySmRegular,
+                color = ElementTheme.colors.textSecondary,
+            )
+        }
         Slider(
             modifier = Modifier.padding(top = 8.dp),
             value = value,
             valueRange = range,
             onValueChange = onValueChange,
+            colors = androidx.compose.material3.SliderDefaults.colors(
+                thumbColor = ElementTheme.colors.iconAccentPrimary,
+                activeTrackColor = ElementTheme.colors.iconAccentPrimary,
+                inactiveTrackColor = ElementTheme.colors.iconAccentPrimary.copy(alpha = 0.2f),
+            ),
         )
     }
 }
@@ -1323,6 +1728,7 @@ private fun SwitchPreference(
     title: String,
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
+    description: String? = null,
 ) {
     Row(
         modifier = Modifier
@@ -1331,7 +1737,16 @@ private fun SwitchPreference(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(text = title)
+        Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+            Text(text = title)
+            if (description != null) {
+                Text(
+                    text = description,
+                    style = ElementTheme.typography.fontBodySmRegular,
+                    color = ElementTheme.colors.textSecondary,
+                )
+            }
+        }
         Switch(checked = checked, onCheckedChange = onCheckedChange)
     }
 }
@@ -1476,4 +1891,30 @@ private fun decodeThemeFile(content: String): SetkaThemeFile? {
             initialTimelineItemCount = json.optInt("initialTimelineItemCount", 12),
         )
     }.getOrNull()
+}
+
+@Composable
+private fun PreviewStatusText(color: Color, style: androidx.compose.ui.text.TextStyle) {
+    var text by remember { mutableStateOf("в сети") }
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        while (true) {
+            text = "в сети"
+            kotlinx.coroutines.delay(2500)
+            repeat(6) { i ->
+                text = "печатает" + ".".repeat(i % 3 + 1)
+                kotlinx.coroutines.delay(450)
+            }
+        }
+    }
+    Text(text = text, color = color, style = style)
+}
+
+@Composable
+private fun PreviewWaveform(color: Color, modifier: Modifier = Modifier) {
+    val heights = remember { listOf(6, 12, 18, 10, 22, 14, 8, 20, 16, 9, 13, 19, 7, 15, 11) }
+    Row(modifier = modifier.height(24.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+        heights.forEach { h ->
+            Box(Modifier.width(3.dp).height(h.dp).clip(CircleShape).background(color.copy(alpha = 0.8f)))
+        }
+    }
 }

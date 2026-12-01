@@ -84,6 +84,48 @@ fun UserProfileView(
                                 contentDescription = stringResource(CommonStrings.common_editing),
                             )
                         }
+                    } else {
+                        val menuOpen = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+                        IconButton(onClick = { menuOpen.value = true }) {
+                            Icon(
+                                imageVector = CompoundIcons.OverflowVertical(),
+                                contentDescription = null,
+                            )
+                        }
+                        androidx.compose.material3.DropdownMenu(expanded = menuOpen.value, onDismissRequest = { menuOpen.value = false }) {
+                            androidx.compose.material3.DropdownMenuItem(
+                                text = { Text(stringResource(CommonStrings.action_share)) },
+                                onClick = { menuOpen.value = false; onShareUser() },
+                            )
+                            androidx.compose.material3.DropdownMenuItem(
+                                text = { Text("\u0421\u043a\u043e\u043f\u0438\u0440\u043e\u0432\u0430\u0442\u044c ID") },
+                                onClick = {
+                                    menuOpen.value = false
+                                    state.eventSink(UserProfileEvents.CopyToClipboard(state.userId.value))
+                                },
+                            )
+                            if (state.verificationState == UserProfileVerificationState.UNVERIFIED) {
+                                androidx.compose.material3.DropdownMenuItem(
+                                    text = { Text(stringResource(CommonStrings.common_verify_user)) },
+                                    onClick = { menuOpen.value = false; onVerifyClick(state.userId) },
+                                )
+                            }
+                            androidx.compose.material3.DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        text = if (state.isBlocked.dataOrNull() == true) "\u0420\u0430\u0437\u0431\u043b\u043e\u043a\u0438\u0440\u043e\u0432\u0430\u0442\u044c" else "\u0417\u0430\u0431\u043b\u043e\u043a\u0438\u0440\u043e\u0432\u0430\u0442\u044c",
+                                        color = ElementTheme.colors.textCriticalPrimary,
+                                    )
+                                },
+                                onClick = {
+                                    menuOpen.value = false
+                                    state.eventSink(
+                                        if (state.isBlocked.dataOrNull() == true) UserProfileEvents.UnblockUser(needsConfirmation = true)
+                                        else UserProfileEvents.BlockUser(needsConfirmation = true)
+                                    )
+                                },
+                            )
+                        }
                     }
                 },
             )
@@ -127,8 +169,6 @@ fun UserProfileView(
             ProfileInfoSection(state = state)
             Spacer(modifier = Modifier.height(26.dp))
             if (!state.isCurrentUser) {
-                VerifyUserSection(state, onVerifyClick = { onVerifyClick(state.userId) })
-                BlockUserSection(state)
                 BlockUserDialogs(state)
             }
             AsyncActionView(
@@ -171,6 +211,14 @@ private fun ProfileInfoSection(state: UserProfileState) {
             color = ElementTheme.colors.bgSubtleSecondary,
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {
+                state.bio?.takeIf { it.isNotBlank() }?.let { bio ->
+                    ProfileInfoRow(
+                        label = "О себе",
+                        value = bio,
+                        onClick = { state.eventSink(UserProfileEvents.CopyToClipboard(bio)) },
+                    )
+                    ProfileInfoDivider()
+                }
                 ProfileInfoRow(
                     label = "Имя пользователя",
                     value = state.userId.value,
@@ -220,7 +268,7 @@ private fun ProfileInfoRow(
         Text(
             text = value,
             style = ElementTheme.typography.fontBodyLgMedium,
-            color = Color.White.copy(alpha = 0.96f),
+            color = ElementTheme.colors.textPrimary,
         )
         Spacer(modifier = Modifier.height(4.dp))
         Text(

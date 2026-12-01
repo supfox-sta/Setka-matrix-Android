@@ -64,9 +64,11 @@ sealed interface MessageComposerEvent {
     data object ApplySetkaSharedPackPreview : MessageComposerEvent
     data class ImportSetkaSharedPack(val token: String) : MessageComposerEvent
     data class DeleteSetkaSticker(val packId: String, val stickerId: String) : MessageComposerEvent
+    data class SetSetkaStickerEmoji(val packId: String, val stickerId: String, val emoji: String) : MessageComposerEvent
+    data class ConfirmSetkaStickerCrop(val uri: android.net.Uri?) : MessageComposerEvent
     data class UploadSetkaMedia(val packId: String, val kind: SetkaPackKind) : MessageComposerEvent
     data object ClearSetkaError : MessageComposerEvent
-    data class PreviewSetkaStickerPack(val mxcUrl: String) : MessageComposerEvent
+    data class PreviewSetkaStickerPack(val mxcUrl: String, val senderId: String? = null) : MessageComposerEvent
     data class PreviewSetkaEmojiPack(val mxcUrl: String) : MessageComposerEvent
     data object SaveDraft : MessageComposerEvent
 }

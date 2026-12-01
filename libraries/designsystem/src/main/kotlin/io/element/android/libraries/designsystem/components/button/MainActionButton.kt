@@ -9,6 +9,11 @@
 package io.element.android.libraries.designsystem.components.button
 
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -48,26 +53,36 @@ fun MainActionButton(
     val interactionSource = remember { MutableInteractionSource() }
     Column(
         modifier
+            .clip(RoundedCornerShape(16.dp))
             .clickable(
                 enabled = enabled,
                 interactionSource = interactionSource,
                 onClick = onClick,
                 indication = ripple
             )
-            .widthIn(min = 76.dp, max = 96.dp),
+            .padding(vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Icon(
-            contentDescription = null,
-            imageVector = imageVector,
-            tint = if (enabled) LocalContentColor.current else ElementTheme.colors.iconDisabled,
-        )
-        Spacer(modifier = Modifier.height(14.dp))
+        Box(
+            modifier = Modifier
+                .size(52.dp)
+                .clip(RoundedCornerShape(16.dp))
+                .background(ElementTheme.colors.bgSubtleSecondary),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                contentDescription = null,
+                imageVector = imageVector,
+                tint = if (enabled) ElementTheme.colors.iconAccentPrimary else ElementTheme.colors.iconDisabled,
+            )
+        }
+        Spacer(modifier = Modifier.height(6.dp))
         Text(
             title,
-            style = ElementTheme.typography.fontBodyMdMedium.copy(hyphens = Hyphens.Auto),
+            style = ElementTheme.typography.fontBodySmMedium,
             color = if (enabled) LocalContentColor.current else ElementTheme.colors.textDisabled,
-            overflow = TextOverflow.Visible,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.Center,
         )
     }

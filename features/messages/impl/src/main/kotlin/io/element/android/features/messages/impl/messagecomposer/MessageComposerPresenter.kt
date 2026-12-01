@@ -165,7 +165,12 @@ class MessageComposerPresenter(
     private val mediaSender = mediaSenderFactory.create(timelineMode = timelineController.mainTimelineMode())
 
     private val cameraPermissionPresenter = permissionsPresenterFactory.create(Manifest.permission.CAMERA)
-    private val legacyGalleryPermissionPresenter = permissionsPresenterFactory.create(Manifest.permission.READ_EXTERNAL_STORAGE)
+    private val legacyGalleryPermissionPresenter = permissionsPresenterFactory.create(
+        if (android.os.Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_IMAGES else Manifest.permission.READ_EXTERNAL_STORAGE
+    )
+    private val legacyGalleryVideoPermissionPresenter = permissionsPresenterFactory.create(
+        if (android.os.Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_VIDEO else Manifest.permission.READ_EXTERNAL_STORAGE
+    )
     private var pendingEvent: MessageComposerEvent? = null
     private val suggestionSearchTrigger = MutableStateFlow<Suggestion?>(null)
 
@@ -191,6 +196,7 @@ class MessageComposerPresenter(
 
         val cameraPermissionState = cameraPermissionPresenter.present()
         val legacyGalleryPermissionState = legacyGalleryPermissionPresenter.present()
+        val legacyGalleryVideoPermissionState = legacyGalleryVideoPermissionPresenter.present()
 
         val canShareLocation = remember { mutableStateOf(false) }
         LaunchedEffect(Unit) {
@@ -242,6 +248,8 @@ class MessageComposerPresenter(
             showLegacyGalleryPicker,
             legacyGalleryPermissionState.permissionGranted,
             legacyGalleryPermissionState.permissionAlreadyAsked,
+            legacyGalleryVideoPermissionState.permissionGranted,
+            legacyGalleryVideoPermissionState.permissionAlreadyAsked,
         ) {
             if (!showLegacyGalleryPicker || !shouldUseLegacyGalleryPicker()) return@LaunchedEffect
             if (!legacyGalleryPermissionState.permissionGranted) {
@@ -249,6 +257,10 @@ class MessageComposerPresenter(
                     legacyGalleryPermissionState.eventSink(PermissionsEvent.RequestPermissions)
                 }
                 return@LaunchedEffect
+            }
+            // Videos need their own permission on Android 13+.
+            if (!legacyGalleryVideoPermissionState.permissionGranted && !legacyGalleryVideoPermissionState.permissionAlreadyAsked) {
+                legacyGalleryVideoPermissionState.eventSink(PermissionsEvent.RequestPermissions)
             }
             isLegacyGalleryLoading = true
             legacyGalleryItems = runCatching {
@@ -333,6 +345,17 @@ class MessageComposerPresenter(
             }
         }
 
+        // Packs changed by their owner (or on another device) update in the open picker by themselves.
+        LaunchedEffect(setkaState.isStickerPickerVisible) {
+            if (setkaState.isStickerPickerVisible) {
+                refreshSetka(showLoading = false)
+                while (true) {
+                    kotlinx.coroutines.delay(10_000)
+                    refreshSetka(showLoading = false)
+                }
+            }
+        }
+
         fun replaceSetkaPack(updatedPack: SetkaStickerPack) {
             setkaState = setkaState.copy(
                 stickerPacks = setkaState.stickerPacks
@@ -344,7 +367,8 @@ class MessageComposerPresenter(
 
         fun findInstalledSharedPackId(pack: SetkaStickerPack): String? {
             return setkaState.stickerPacks.firstOrNull { installedPack ->
-                installedPack.id == pack.id || (
+                installedPack.id == pack.id ||
+                    (pack.ownerUserId != null && installedPack.ownerUserId == pack.ownerUserId && installedPack.sourcePackId == pack.id) || (
                     installedPack.kind == pack.kind &&
                         installedPack.name == pack.name &&
                         installedPack.stickers.map { it.mxcUrl }.toSet() == pack.stickers.map { it.mxcUrl }.toSet()
@@ -352,12 +376,16 @@ class MessageComposerPresenter(
             }?.id
         }
 
-        fun handleSetkaPickedMedia(uri: Uri?) {
+        fun finishSetkaPickedMedia(uri: Uri?) {
             val uploadTarget = pendingSetkaUpload ?: return
             pendingSetkaUpload = null
             val editorToRestore = suspendedSetkaPackEditor
             suspendedSetkaPackEditor = null
-            uri ?: return
+            setkaState = setkaState.copy(stickerCropUri = null)
+            if (uri == null) {
+                if (editorToRestore != null) setkaState = setkaState.copy(packEditorState = editorToRestore)
+                return
+            }
             localCoroutineScope.launch {
                 val pack = setkaState.stickerPacks.firstOrNull { it.id == uploadTarget.packId }
                 if (pack == null) {
@@ -388,6 +416,16 @@ class MessageComposerPresenter(
                             )
                         }
                     )
+            }
+        }
+
+        // Telegram-like flow: picked media is first shown in a square crop preview, then uploaded.
+        fun handleSetkaPickedMedia(uri: Uri?) {
+            if (pendingSetkaUpload == null) return
+            if (uri == null) {
+                finishSetkaPickedMedia(null)
+            } else {
+                setkaState = setkaState.copy(stickerCropUri = uri)
             }
         }
 
@@ -644,10 +682,24 @@ class MessageComposerPresenter(
                     setkaState = setkaState.copy(voucherNotice = null)
                 }
                 is MessageComposerEvent.OpenSetkaPackEditor -> {
-                    if (event.kind == SetkaPackKind.EMOJI) {
+                    if (event.kind == SetkaPackKind.EMOJI && !setkaState.isPlusActive) {
+                        setkaState = setkaState.copy(
+                            errorMessage = "Чтобы создавать emoji-паки, нужна Сетка Plus",
+                            isSubscriptionDialogVisible = true,
+                        )
                         return
                     }
                     val existingPack = setkaState.stickerPacks.firstOrNull { it.id == event.packId }
+                    if (existingPack != null && existingPack.readOnly) {
+                        // Somebody else's pack: it cannot be edited, only removed from my list.
+                        setkaState = setkaState.copy(
+                            deleteConfirmation = SetkaDeleteConfirmation(
+                                packId = existingPack.id,
+                                packName = existingPack.name,
+                            ),
+                        )
+                        return
+                    }
                     setkaState = setkaState.copy(
                         packEditorState = SetkaPackEditorState(
                             kind = event.kind,
@@ -662,9 +714,6 @@ class MessageComposerPresenter(
                 }
                 is MessageComposerEvent.SaveSetkaPack -> {
                     localCoroutineScope.launch {
-                        if (event.kind == SetkaPackKind.EMOJI) {
-                            return@launch
-                        }
                         val trimmedName = event.name.trim()
                         if (trimmedName.isBlank()) {
                             setkaState = setkaState.copy(errorMessage = "Нужно название пака")
@@ -705,9 +754,6 @@ class MessageComposerPresenter(
                 }
                 is MessageComposerEvent.ConfirmDeleteSetkaPack -> {
                     val pack = setkaState.stickerPacks.firstOrNull { it.id == event.packId }
-                    if (pack?.kind == SetkaPackKind.EMOJI) {
-                        return
-                    }
                     setkaState = setkaState.copy(
                         deleteConfirmation = SetkaDeleteConfirmation(
                             packId = event.packId,
@@ -722,9 +768,6 @@ class MessageComposerPresenter(
                 is MessageComposerEvent.DeleteSetkaPack -> {
                     localCoroutineScope.launch {
                         val pack = setkaState.stickerPacks.firstOrNull { it.id == event.packId }
-                        if (pack?.kind == SetkaPackKind.EMOJI) {
-                            return@launch
-                        }
                         setkaState = setkaState.copy(
                             deletingPackId = event.packId,
                             deleteConfirmation = null,
@@ -746,9 +789,6 @@ class MessageComposerPresenter(
                     val pack = setkaState.stickerPacks.firstOrNull { it.id == event.packId }
                     if (pack == null) {
                         setkaState = setkaState.copy(errorMessage = "Пак не найден")
-                        return
-                    }
-                    if (pack.kind == SetkaPackKind.EMOJI) {
                         return
                     }
                     localCoroutineScope.launch {
@@ -804,7 +844,26 @@ class MessageComposerPresenter(
                         candidate.kind == SetkaPackKind.STICKER &&
                             candidate.stickers.any { it.mxcUrl == event.mxcUrl }
                     }
-                    if (pack == null) {
+                    if (pack == null && event.senderId != null) {
+                        // Somebody else's sticker: ask the server for the sender's pack.
+                        localCoroutineScope.launch {
+                            setkaService.lookupPackBySticker(event.senderId, event.mxcUrl)
+                                .onSuccess { (found, token) ->
+                                    setkaState = setkaState.copy(
+                                        sharedPackPreview = io.element.android.features.messages.impl.messagecomposer.setka.SetkaSharedPackPreviewState(
+                                            token = token,
+                                            pack = found,
+                                            installedPackId = null,
+                                            isLoading = false,
+                                        ),
+                                        errorMessage = null,
+                                    )
+                                }
+                                .onFailure {
+                                    setkaState = setkaState.copy(errorMessage = "Пак стикеров не найден")
+                                }
+                        }
+                    } else if (pack == null) {
                         setkaState = setkaState.copy(errorMessage = "Пак стикеров не найден")
                         if (setkaState.stickerPacks.isEmpty()) {
                             refreshSetka(showLoading = true)
@@ -846,6 +905,14 @@ class MessageComposerPresenter(
                 MessageComposerEvent.ApplySetkaSharedPackPreview -> {
                     localCoroutineScope.launch {
                         val preview = setkaState.sharedPackPreview ?: return@launch
+                        val installedOwn = preview.installedPackId?.let { id ->
+                            setkaState.stickerPacks.firstOrNull { it.id == id }
+                        }?.takeIf { !it.readOnly }
+                        if (installedOwn != null) {
+                            // My own pack: nothing to add, never delete it from a share link.
+                            setkaState = setkaState.copy(sharedPackPreview = null)
+                            return@launch
+                        }
                         val requiresPlus = preview.pack?.kind == SetkaPackKind.EMOJI
                         if (requiresPlus && !setkaState.isPlusActive) {
                             setkaState = setkaState.copy(
@@ -923,9 +990,6 @@ class MessageComposerPresenter(
                 is MessageComposerEvent.DeleteSetkaSticker -> {
                     localCoroutineScope.launch {
                         val pack = setkaState.stickerPacks.firstOrNull { it.id == event.packId }
-                        if (pack?.kind == SetkaPackKind.EMOJI) {
-                            return@launch
-                        }
                         if (pack == null) {
                             setkaState = setkaState.copy(errorMessage = "Пак не найден")
                             return@launch
@@ -947,10 +1011,23 @@ class MessageComposerPresenter(
                             )
                     }
                 }
-                is MessageComposerEvent.UploadSetkaMedia -> {
-                    if (event.kind == SetkaPackKind.EMOJI) {
-                        return
+                is MessageComposerEvent.SetSetkaStickerEmoji -> {
+                    localCoroutineScope.launch {
+                        val pack = setkaState.stickerPacks.firstOrNull { it.id == event.packId } ?: return@launch
+                        if (pack.readOnly) return@launch
+                        val newEmoji = event.emoji.trim().take(16).ifBlank { null }
+                        val updated = pack.copy(
+                            stickers = pack.stickers.map { if (it.id == event.stickerId) it.copy(emoji = newEmoji) else it },
+                        )
+                        setkaService.saveStickerPack(updated)
+                            .onSuccess { replaceSetkaPack(it) }
+                            .onFailure { failure ->
+                                setkaState = setkaState.copy(errorMessage = failure.message ?: "Не удалось сохранить смайлик")
+                            }
                     }
+                }
+                is MessageComposerEvent.ConfirmSetkaStickerCrop -> finishSetkaPickedMedia(event.uri)
+                is MessageComposerEvent.UploadSetkaMedia -> {
                     openSetkaUploadPicker(packId = event.packId, kind = event.kind)
                 }
                 MessageComposerEvent.ClearSetkaError -> {
@@ -1031,6 +1108,15 @@ class MessageComposerPresenter(
                         else -> selectedLegacyGalleryItems.add(event.item)
                     }
                 }
+                is LegacyGalleryPickerEvent.ReplaceSelectedUri -> {
+                    val index = selectedLegacyGalleryItems.indexOfFirst { it.id == event.item.id }
+                    if (index >= 0) {
+                        selectedLegacyGalleryItems[index] = selectedLegacyGalleryItems[index].copy(
+                            uri = event.newUri,
+                            mimeType = "image/jpeg",
+                        )
+                    }
+                }
                 LegacyGalleryPickerEvent.ConfirmSelection -> {
                     if (selectedLegacyGalleryItems.isEmpty()) return
                     showLegacyGalleryPicker = false
@@ -1086,6 +1172,7 @@ class MessageComposerPresenter(
                         .map { it.id }
                         .toImmutableSet(),
                     maxSelectionCount = if (pendingSetkaUpload != null) 1 else Int.MAX_VALUE,
+                    stickerPacks = setkaState.stickerPacks.filter { it.kind == SetkaPackKind.STICKER },
                     eventSink = ::handleLegacyGalleryEvent,
                 )
             } else {
@@ -1153,20 +1240,24 @@ class MessageComposerPresenter(
         } else {
             null
         }
-        val normalizedMessage = if (!fallbackBody.isNullOrBlank()) {
+        val preparedMessage = if (!fallbackBody.isNullOrBlank()) {
             message.copy(markdown = fallbackBody)
         } else {
             message
         }
 
         if (!isSetkaPlusActive && (
-                setkaService.containsCustomEmoji(normalizedMessage.markdown, stickerPacks) ||
-                    normalizedMessage.html?.contains("data-mx-emoticon") == true
+                setkaService.containsCustomEmoji(preparedMessage.markdown, stickerPacks) ||
+                    preparedMessage.html?.contains("data-mx-emoticon") == true
                 )
         ) {
             snackbarDispatcher.post(SnackbarMessage(messageResId = io.element.android.features.messages.impl.R.string.screen_room_setka_custom_emoji_requires_plus))
             return@launch
         }
+        // Custom emoji are equated with regular emoji in the plain body (notifications, other clients).
+        val normalizedMessage = preparedMessage.copy(
+            markdown = setkaService.plainBodyForCustomEmoji(preparedMessage.markdown, stickerPacks),
+        )
         val capturedMode = messageComposerContext.composerMode
         // Reset composer right away
         resetComposer(markdownTextEditorState, richTextEditorState, fromEdit = capturedMode is MessageComposerMode.Edit)
@@ -1554,7 +1645,7 @@ class MessageComposerPresenter(
         }
     }
 
-    private fun shouldUseLegacyGalleryPicker(): Boolean = false
+    private fun shouldUseLegacyGalleryPicker(): Boolean = true
 }
 
 private fun Message.withCustomEmoji(

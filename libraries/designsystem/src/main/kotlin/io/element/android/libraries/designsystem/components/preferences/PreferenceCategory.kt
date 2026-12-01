@@ -10,7 +10,14 @@ package io.element.android.libraries.designsystem.components.preferences
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.unit.dp
+import io.element.android.compound.theme.ElementTheme
+import io.element.android.libraries.designsystem.theme.components.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
@@ -26,19 +33,28 @@ fun PreferenceCategory(
     showTopDivider: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    // Setka: settings groups are rounded cards with an accent section title (messenger-style settings).
     Column(
         modifier = modifier
             .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 6.dp)
     ) {
         if (title != null) {
-            ListSectionHeader(
-                title = title,
-                hasDivider = showTopDivider,
+            Text(
+                text = title,
+                color = ElementTheme.colors.iconAccentPrimary,
+                style = ElementTheme.typography.fontBodyMdMedium,
+                modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 8.dp),
             )
-        } else if (showTopDivider) {
-            PreferenceDivider()
         }
-        content()
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(16.dp))
+                .background(ElementTheme.colors.bgSubtleSecondary),
+        ) {
+            content()
+        }
     }
 }
 

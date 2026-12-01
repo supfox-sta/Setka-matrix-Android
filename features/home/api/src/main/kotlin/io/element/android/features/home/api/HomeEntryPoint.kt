@@ -35,6 +35,7 @@ interface HomeEntryPoint : FeatureEntryPoint {
         fun navigateToCreateChannel()
         fun navigateToCreateSpace()
         fun navigateToSettings()
+        fun navigateToEditProfile()
         fun navigateToUserProfile(userId: UserId)
         fun navigateToSetUpRecovery()
         fun navigateToEnterRecoveryKey()

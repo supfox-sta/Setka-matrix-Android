@@ -20,6 +20,7 @@ sealed interface SpaceFiltersState {
 
     data class Unselected(
         val eventSink: (SpaceFiltersEvent.Unselected) -> Unit,
+        val availableFilters: ImmutableList<SpaceServiceFilter> = kotlinx.collections.immutable.persistentListOf(),
     ) : SpaceFiltersState
 
     data class Selecting(
@@ -41,6 +42,7 @@ sealed interface SpaceFiltersState {
     data class Selected(
         val selectedFilter: SpaceServiceFilter,
         val eventSink: (SpaceFiltersEvent.Selected) -> Unit,
+        val availableFilters: ImmutableList<SpaceServiceFilter> = kotlinx.collections.immutable.persistentListOf(),
     ) : SpaceFiltersState
 }
 

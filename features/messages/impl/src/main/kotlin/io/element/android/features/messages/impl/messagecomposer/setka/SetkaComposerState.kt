@@ -32,6 +32,7 @@ data class SetkaComposerState(
     val deletingPackId: String? = null,
     val deletingStickerKey: String? = null,
     val packEditorState: SetkaPackEditorState? = null,
+    val stickerCropUri: android.net.Uri? = null,
     val sharedPackPreview: SetkaSharedPackPreviewState? = null,
     val deleteConfirmation: SetkaDeleteConfirmation? = null,
     val sendingStickerId: String? = null,

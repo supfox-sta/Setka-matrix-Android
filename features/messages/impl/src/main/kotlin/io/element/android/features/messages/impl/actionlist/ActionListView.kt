@@ -16,12 +16,15 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -109,7 +112,6 @@ fun ActionListView(
     onVerifiedUserSendFailureClick: (TimelineItem.Event) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val sheetState = rememberModalBottomSheetState()
     val coroutineScope = rememberCoroutineScope()
     val targetItem = (state.target as? ActionListState.Target.Success)?.event
 
@@ -117,7 +119,7 @@ fun ActionListView(
         itemAction: TimelineItemAction
     ) {
         if (targetItem == null) return
-        sheetState.hide(coroutineScope) {
+        run {
             state.eventSink(ActionListEvent.Clear)
             onSelectAction(itemAction, targetItem)
         }
@@ -125,7 +127,7 @@ fun ActionListView(
 
     fun onEmojiReactionClick(emoji: String) {
         if (targetItem == null) return
-        sheetState.hide(coroutineScope) {
+        run {
             state.eventSink(ActionListEvent.Clear)
             onEmojiReactionClick(emoji, targetItem)
         }
@@ -133,7 +135,7 @@ fun ActionListView(
 
     fun onCustomReactionClick() {
         if (targetItem == null) return
-        sheetState.hide(coroutineScope) {
+        run {
             state.eventSink(ActionListEvent.Clear)
             onCustomReactionClick(targetItem)
         }
@@ -145,28 +147,100 @@ fun ActionListView(
 
     fun onVerifiedUserSendFailureClick() {
         if (targetItem == null) return
-        sheetState.hide(coroutineScope) {
+        run {
             state.eventSink(ActionListEvent.Clear)
             onVerifiedUserSendFailureClick(targetItem)
         }
     }
 
     if (targetItem != null) {
-        ModalBottomSheet(
-            sheetState = sheetState,
+        // Setka: Telegram-like floating context menu instead of a full-width bottom sheet.
+        androidx.compose.ui.window.Dialog(
             onDismissRequest = ::onDismiss,
-            modifier = modifier,
+            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
         ) {
-            ActionListViewContent(
-                state = state,
-                onActionClick = ::onItemActionClick,
-                onEmojiReactionClick = ::onEmojiReactionClick,
-                onCustomReactionClick = ::onCustomReactionClick,
-                onVerifiedUserSendFailureClick = ::onVerifiedUserSendFailureClick,
+            val shown = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+            androidx.compose.runtime.LaunchedEffect(Unit) { shown.value = true }
+            // Blur + dim everything behind the menu (blur needs Android 12+, otherwise only dim).
+            val dialogWindow = (androidx.compose.ui.platform.LocalView.current.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window
+            androidx.compose.runtime.SideEffect {
+                dialogWindow?.let { w ->
+                    w.setDimAmount(0.28f)
+                    if (android.os.Build.VERSION.SDK_INT >= 31) {
+                        w.addFlags(android.view.WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+                        w.attributes = w.attributes.apply { blurBehindRadius = 48 }
+                    }
+                }
+            }
+            val success = state.target as? ActionListState.Target.Success
+            Box(
                 modifier = Modifier
-                    .navigationBarsPadding()
-                    .imePadding()
-            )
+                    .fillMaxSize()
+                    .clickable(
+                        interactionSource = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                        indication = null,
+                        onClick = ::onDismiss,
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = shown.value,
+                    enter = androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(140)) +
+                        androidx.compose.animation.scaleIn(
+                            animationSpec = androidx.compose.animation.core.spring(
+                                dampingRatio = 0.75f,
+                                stiffness = 500f,
+                            ),
+                            initialScale = 0.88f,
+                        ),
+                ) {
+                    Column(
+                        modifier = modifier
+                            .padding(horizontal = 20.dp, vertical = 40.dp)
+                            .widthIn(max = 340.dp)
+                            .fillMaxWidth()
+                            .clickable(
+                                interactionSource = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                                indication = null,
+                                onClick = {},
+                            ),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        if (success != null) {
+                            // The message itself, highlighted, with the menu right below it.
+                            androidx.compose.material3.Surface(
+                                shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp),
+                                color = ElementTheme.colors.bgSubtleSecondary,
+                                shadowElevation = 6.dp,
+                            ) {
+                                MessageSummary(
+                                    event = success.event,
+                                    sentTimeFull = success.sentTimeFull,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(max = 180.dp)
+                                        .padding(horizontal = 14.dp, vertical = 10.dp)
+                                        .clearAndSetSemantics {},
+                                )
+                            }
+                        }
+                        androidx.compose.material3.Surface(
+                            shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp),
+                            color = ElementTheme.colors.bgCanvasDefault,
+                            shadowElevation = 12.dp,
+                        ) {
+                            ActionListViewContent(
+                                state = state,
+                                onActionClick = ::onItemActionClick,
+                                onEmojiReactionClick = ::onEmojiReactionClick,
+                                onCustomReactionClick = ::onCustomReactionClick,
+                                onVerifiedUserSendFailureClick = ::onVerifiedUserSendFailureClick,
+                                modifier = Modifier.heightIn(max = 420.dp),
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
 }
@@ -193,23 +267,11 @@ private fun ActionListViewContent(
                 modifier = modifier.fillMaxWidth()
             ) {
                 item {
-                    Column {
-                        MessageSummary(
-                            event = target.event,
-                            sentTimeFull = target.sentTimeFull,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp)
-                                .clearAndSetSemantics {},
+                    if (target.event.messageShield != null) {
+                        MessageShieldView(
+                            shield = target.event.messageShield,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
                         )
-                        if (target.event.messageShield != null) {
-                            MessageShieldView(
-                                shield = target.event.messageShield,
-                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
-                            )
-                        } else {
-                            Spacer(modifier = Modifier.height(14.dp))
-                        }
                         HorizontalDivider()
                     }
                 }
@@ -238,19 +300,27 @@ private fun ActionListViewContent(
                 items(
                     items = actions,
                 ) { action ->
-                    ListItem(
-                        modifier = Modifier.clickable {
-                            onActionClick(action)
-                        },
-                        headlineContent = {
-                            Text(text = stringResource(id = action.titleRes))
-                        },
-                        leadingContent = ListItemContent.Icon(IconSource.Resource(action.icon)),
-                        style = when {
-                            action.destructive -> ListItemStyle.Destructive
-                            else -> ListItemStyle.Primary
-                        }
-                    )
+                    val tint = if (action.destructive) ElementTheme.colors.textCriticalPrimary else ElementTheme.colors.textPrimary
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onActionClick(action) }
+                            .padding(horizontal = 16.dp, vertical = 11.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    ) {
+                        Icon(
+                            modifier = Modifier.size(20.dp),
+                            resourceId = action.icon,
+                            contentDescription = null,
+                            tint = tint,
+                        )
+                        Text(
+                            text = stringResource(id = action.titleRes),
+                            style = ElementTheme.typography.fontBodyLgRegular,
+                            color = tint,
+                        )
+                    }
                 }
             }
         }

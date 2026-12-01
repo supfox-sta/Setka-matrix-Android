@@ -32,15 +32,12 @@ class SpaceFiltersPresenter(
 ) : Presenter<SpaceFiltersState> {
     @Composable
     override fun present(): SpaceFiltersState {
-        val isFeatureEnabled by featureFlagService
-            .isFeatureEnabledFlow(FeatureFlags.RoomListSpaceFilters)
-            .collectAsState(initial = false)
-
         val availableFilters by remember {
             matrixClient.spaceService.spaceFiltersFlow.map { it.toImmutableList() }
         }.collectAsState(initial = persistentListOf())
 
-        if (!isFeatureEnabled || availableFilters.isEmpty()) {
+        // Spaces are always shown as folders above the chat list.
+        if (availableFilters.isEmpty()) {
             return SpaceFiltersState.Disabled
         }
 
@@ -50,6 +47,9 @@ class SpaceFiltersPresenter(
             when (event) {
                 SpaceFiltersEvent.Unselected.ShowFilters -> {
                     selectionMode = SelectionMode.Selecting
+                }
+                is SpaceFiltersEvent.Unselected.Pick -> {
+                    selectionMode = SelectionMode.Selected(event.spaceFilter)
                 }
             }
         }
@@ -70,12 +70,16 @@ class SpaceFiltersPresenter(
                 SpaceFiltersEvent.Selected.ClearSelection -> {
                     selectionMode = SelectionMode.Unselected
                 }
+                is SpaceFiltersEvent.Selected.Pick -> {
+                    selectionMode = SelectionMode.Selected(event.spaceFilter)
+                }
             }
         }
 
         return when (val mode = selectionMode) {
             SelectionMode.Unselected -> SpaceFiltersState.Unselected(
                 eventSink = ::handleUnselectedEvent,
+                availableFilters = availableFilters,
             )
             SelectionMode.Selecting -> {
                 val searchQuery = rememberTextFieldState()
@@ -86,9 +90,9 @@ class SpaceFiltersPresenter(
                 )
             }
             is SelectionMode.Selected -> {
-                var selectedFilter by remember { mutableStateOf(mode.filter) }
+                var selectedFilter by remember(mode.filter.spaceRoom.roomId) { mutableStateOf(mode.filter) }
                 // Makes sure the selectedFilter stays in sync with the available filters
-                LaunchedEffect(availableFilters) {
+                LaunchedEffect(availableFilters, mode.filter.spaceRoom.roomId) {
                     val upToDateFilter = availableFilters
                         .firstOrNull { it.spaceRoom.roomId == mode.filter.spaceRoom.roomId }
                     if (upToDateFilter == null) {
@@ -100,6 +104,7 @@ class SpaceFiltersPresenter(
                 SpaceFiltersState.Selected(
                     selectedFilter = selectedFilter,
                     eventSink = ::handleSelectedEvent,
+                    availableFilters = availableFilters,
                 )
             }
         }

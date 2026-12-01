@@ -57,6 +57,8 @@ data class RoomDetailsState(
     val enableKeyShareOnInvite: Boolean,
     val roomHistoryVisibility: RoomHistoryVisibility,
     val isSetkaChannel: Boolean = false,
+    val contactEmail: String? = null,
+    val contactPhone: String? = null,
     val eventSink: (RoomDetailsEvent) -> Unit
 ) {
     val roomBadges = buildList {

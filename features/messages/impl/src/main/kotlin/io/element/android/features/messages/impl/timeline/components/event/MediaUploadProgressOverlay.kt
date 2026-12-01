@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -35,13 +36,32 @@ fun MediaUploadProgressOverlay(
     val fileSizeFormatter = rememberFileSizeFormatter()
     val progressState = localSendState as? LocalEventSendState.Sending.MediaWithProgress
 
+    // The SDK sometimes reports a bogus total (e.g. 1 B / 1 B) before the real upload starts:
+    // only trust progress once the total looks like a real file size.
+    val hasRealProgress = progressState != null && progressState.total > 1024L
+    val fraction = if (hasRealProgress) {
+        (progressState!!.progress.toFloat() / progressState.total.toFloat()).coerceIn(0f, 1f)
+    } else {
+        0f
+    }
+    val animatedFraction by androidx.compose.animation.core.animateFloatAsState(
+        targetValue = fraction,
+        animationSpec = androidx.compose.animation.core.tween(250),
+        label = "uploadProgress",
+    )
+
     Box(
         modifier = modifier.fillMaxSize(),
         contentAlignment = Alignment.Center,
     ) {
-        if (showProgressLabel && progressState != null && progressState.total > 0L) {
-            val uploaded = fileSizeFormatter.format(progressState.progress.coerceAtLeast(0L))
-            val total = fileSizeFormatter.format(progressState.total)
+        if (showProgressLabel) {
+            val label = if (hasRealProgress) {
+                val uploaded = fileSizeFormatter.format(progressState!!.progress.coerceAtLeast(0L))
+                val total = fileSizeFormatter.format(progressState.total)
+                "${(fraction * 100).toInt()}% · $uploaded / $total"
+            } else {
+                "Отправка…"
+            }
             Text(
                 modifier = Modifier
                     .align(Alignment.TopStart)
@@ -52,15 +72,24 @@ fun MediaUploadProgressOverlay(
                     )
                     .padding(horizontal = 8.dp, vertical = 4.dp)
                     .semantics { hideFromAccessibility() },
-                text = "$uploaded / $total",
+                text = label,
                 style = ElementTheme.typography.fontBodyXsRegular,
                 color = Color.White,
             )
         }
-        CircularProgressIndicator(
-            modifier = Modifier.semantics { hideFromAccessibility() },
-            color = Color.White,
-            strokeWidth = 3.dp,
-        )
+        if (hasRealProgress) {
+            CircularProgressIndicator(
+                progress = { animatedFraction.coerceAtLeast(0.04f) },
+                modifier = Modifier.semantics { hideFromAccessibility() },
+                color = Color.White,
+                strokeWidth = 3.dp,
+            )
+        } else {
+            CircularProgressIndicator(
+                modifier = Modifier.semantics { hideFromAccessibility() },
+                color = Color.White,
+                strokeWidth = 3.dp,
+            )
+        }
     }
 }

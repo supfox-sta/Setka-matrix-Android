@@ -134,7 +134,7 @@ internal fun IncomingCallScreen(
             )
             Spacer(modifier = Modifier.height(8.dp))
             Text(
-                text = stringResource(R.string.screen_incoming_call_subtitle_android),
+                text = "Входящий вызов Сетка",
                 style = ElementTheme.typography.fontBodyLgRegular,
                 color = Color.White.copy(alpha = 0.7f),
                 textAlign = TextAlign.Center,

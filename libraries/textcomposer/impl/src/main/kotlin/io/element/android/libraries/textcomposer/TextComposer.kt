@@ -694,7 +694,7 @@ private fun TextInputBox(
             .clip(roundedCorners)
             .border(0.5.dp, borderColor, roundedCorners)
             .background(color = bgColor)
-            .requiredHeightIn(min = 38.dp)
+            .requiredHeightIn(min = 44.dp)
             .fillMaxWidth()
             .then(modifier),
     ) {

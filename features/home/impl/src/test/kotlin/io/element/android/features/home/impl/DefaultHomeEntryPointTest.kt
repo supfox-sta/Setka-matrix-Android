@@ -65,6 +65,7 @@ class DefaultHomeEntryPointTest {
             override fun navigateToCreateChannel() = lambdaError()
             override fun navigateToCreateSpace() = lambdaError()
             override fun navigateToSettings() = lambdaError()
+            override fun navigateToEditProfile() = lambdaError()
             override fun navigateToUserProfile(userId: UserId) = lambdaError()
             override fun navigateToSetUpRecovery() = lambdaError()
             override fun navigateToEnterRecoveryKey() = lambdaError()

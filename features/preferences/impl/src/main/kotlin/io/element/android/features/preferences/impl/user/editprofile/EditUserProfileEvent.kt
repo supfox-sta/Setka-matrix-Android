@@ -18,6 +18,8 @@ sealed interface EditUserProfileEvent {
     data object OpenChangeEmail : EditUserProfileEvent
     data object OpenProfileCustomization : EditUserProfileEvent
     data object PickProfileBackground : EditUserProfileEvent
+    data class SetAvatarUri(val uri: String) : EditUserProfileEvent
+    data class SetBackgroundUri(val uri: String) : EditUserProfileEvent
     data object RemoveProfileBackground : EditUserProfileEvent
     data object SignOut : EditUserProfileEvent
     data object Exit : EditUserProfileEvent

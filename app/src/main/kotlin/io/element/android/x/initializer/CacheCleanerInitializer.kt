@@ -15,7 +15,9 @@ import io.element.android.libraries.architecture.bindings
 
 class CacheCleanerInitializer : Initializer<Unit> {
     override fun create(context: Context) {
-        context.bindings<CacheCleanerBindings>().cacheCleaner().clearCache()
+        // Setka: do not block app start on cache cleaning.
+        val cleaner = context.bindings<CacheCleanerBindings>().cacheCleaner()
+        Thread { runCatching { cleaner.clearCache() } }.apply { priority = Thread.MIN_PRIORITY }.start()
     }
 
     override fun dependencies(): List<Class<out Initializer<*>>> = emptyList()

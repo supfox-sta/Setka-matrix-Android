@@ -88,7 +88,7 @@ class RingingCallNotificationCreator(
             .setImportant(true)
             .build()
 
-        val answerIntent = IntentProvider.getPendingIntent(context, CallType.RoomCall(sessionId, roomId))
+        val answerIntent = IntentProvider.getPendingIntent(context, CallType.RoomCall(sessionId, roomId, isAudioOnly = true))
         val notificationData = CallNotificationData(
             sessionId = sessionId,
             roomId = roomId,
@@ -127,14 +127,14 @@ class RingingCallNotificationCreator(
             .setSmallIcon(CommonDrawables.ic_notification)
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setCategory(NotificationCompat.CATEGORY_CALL)
-            .setStyle(NotificationCompat.CallStyle.forIncomingCall(caller, declineIntent, answerIntent).setIsVideo(true))
+            .setStyle(NotificationCompat.CallStyle.forIncomingCall(caller, declineIntent, answerIntent).setIsVideo(false))
             .addPerson(caller)
             .setAutoCancel(true)
             .setWhen(timestamp)
             .setOngoing(true)
             .setShowWhen(false)
             // If textContent is null, the content text is set by the style (will be "Incoming call")
-            .setContentText(textContent)
+            .setContentText(textContent ?: "Входящий вызов Сетка")
             .setSound(Settings.System.DEFAULT_RINGTONE_URI, AudioManager.STREAM_RING)
             .setTimeoutAfter(ElementCallConfig.RINGING_CALL_DURATION_SECONDS.seconds.inWholeMilliseconds)
             .setContentIntent(answerIntent)

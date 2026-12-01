@@ -449,18 +449,33 @@ internal fun TimelineItemVideoView(
 
                                             var accumulatedDismissDragX = 0f
                                             var movedPastSlop = false
+                                            var longPressFired = false
                                             down.consume()
                                             while (true) {
-                                                val event = awaitPointerEvent(PointerEventPass.Main)
+                                                val remainingLongPress = viewConfiguration.longPressTimeoutMillis -
+                                                    (SystemClock.uptimeMillis() - down.uptimeMillis)
+                                                val event = if (!longPressFired && !movedPastSlop && remainingLongPress > 0L) {
+                                                    withTimeoutOrNull(remainingLongPress) {
+                                                        awaitPointerEvent(PointerEventPass.Main)
+                                                    }
+                                                } else {
+                                                    awaitPointerEvent(PointerEventPass.Main)
+                                                }
+                                                if (event == null) {
+                                                    // Finger held still: long press opens the message actions (or toggles selection).
+                                                    longPressFired = true
+                                                    onLongClick?.invoke()
+                                                    continue
+                                                }
                                                 val change = event.changes.firstOrNull { it.id == down.id }
                                                     ?: event.changes.firstOrNull()
                                                     ?: break
                                                 if (!change.pressed) {
-                                                    if (!movedPastSlop &&
+                                                    if (!movedPastSlop && !longPressFired &&
                                                         SystemClock.uptimeMillis() >= scrubJustUntilMs &&
                                                         !isOnRing(downPosition, width, height)
                                                     ) {
-                                                        handleCircleTap()
+                                                        if (onContentClick != null) onContentClick() else handleCircleTap()
                                                     } else if (isThisActive && accumulatedDismissDragX > dismissThresholdPx) {
                                                         stopPlayback()
                                                     }

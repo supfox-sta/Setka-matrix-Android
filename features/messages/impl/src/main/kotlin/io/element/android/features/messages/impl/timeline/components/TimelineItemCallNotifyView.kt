@@ -9,6 +9,9 @@
 package io.element.android.features.messages.impl.timeline.components
 
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -44,6 +47,10 @@ import io.element.android.libraries.designsystem.theme.LocalSetkaCustomization
 import io.element.android.libraries.designsystem.theme.components.Surface
 import io.element.android.libraries.ui.strings.CommonStrings
 
+/** Only the most recent "call started" message in a room gets the join button. */
+internal val LocalLatestCallNotifyEventId =
+    androidx.compose.runtime.staticCompositionLocalOf<io.element.android.libraries.matrix.api.core.EventId?> { null }
+
 @Composable
 internal fun TimelineItemCallNotifyView(
     event: TimelineItem.Event,
@@ -59,7 +66,7 @@ internal fun TimelineItemCallNotifyView(
     ) {
         Surface(
             modifier = Modifier.widthIn(max = 420.dp * bubbleWidthRatio),
-            shape = RoundedCornerShape(14.dp),
+            shape = RoundedCornerShape(18.dp),
             color = MessageEventBubbleDefaults.backgroundBubbleColor(event.isMine),
         ) {
             Row(
@@ -75,48 +82,39 @@ internal fun TimelineItemCallNotifyView(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Avatar(
-                    avatarData = event.senderAvatar,
-                    avatarType = AvatarType.User,
-                )
-                Column(modifier = Modifier.weight(1f)) {
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .background(ElementTheme.colors.iconAccentPrimary, CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        modifier = Modifier.size(22.dp),
+                        imageVector = CompoundIcons.VideoCallSolid(),
+                        contentDescription = null,
+                        tint = Color.White,
+                    )
+                }
+                Column {
                     Text(
-                        text = event.safeSenderName,
+                        text = stringResource(CommonStrings.common_call_started),
                         style = ElementTheme.typography.fontBodyMdMedium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            modifier = Modifier.size(18.sp.toDp()),
-                            imageVector = CompoundIcons.VideoCallSolid(),
-                            contentDescription = null,
-                            tint = ElementTheme.colors.iconSecondary,
-                        )
-                        Text(
-                            text = stringResource(CommonStrings.common_call_started),
-                            style = ElementTheme.typography.fontBodySmRegular,
-                            color = ElementTheme.colors.textSecondary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
-                if (roomCallState is RoomCallState.OnGoing) {
-                    CallMenuItem(
-                        roomCallState = roomCallState,
-                        onJoinCallClick = onJoinCallClick,
-                    )
-                } else {
                     Text(
-                        text = event.sentTime,
-                        style = ElementTheme.typography.fontBodyXsRegular,
+                        text = "${event.safeSenderName} · ${event.sentTime}",
+                        style = ElementTheme.typography.fontBodySmRegular,
                         color = ElementTheme.colors.textSecondary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                val latestCallId = LocalLatestCallNotifyEventId.current
+                if (roomCallState is RoomCallState.OnGoing && (latestCallId == null || latestCallId == event.eventId)) {
+                    CallMenuItem(
+                        roomCallState = roomCallState,
+                        onJoinCallClick = onJoinCallClick,
                     )
                 }
             }

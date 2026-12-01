@@ -317,6 +317,10 @@ private fun SetkaFeedPostsPage(
                 }
                 if (nextBatch != null) {
                     item(key = "load_more") {
+                        // Auto-load the next page as soon as the end of the list is reached.
+                        LaunchedEffect(nextBatch, posts.size) {
+                            eventSink(SetkaFeedEvents.LoadMore)
+                        }
                         TextButton(
                             text = stringResource(R.string.screen_home_feed_load_more),
                             onClick = { eventSink(SetkaFeedEvents.LoadMore) },
@@ -491,8 +495,14 @@ fun SetkaFeedPostCard(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(ElementTheme.colors.bgSubtleSecondary)
+            .clip(RoundedCornerShape(
+                io.element.android.libraries.designsystem.theme.LocalSetkaCustomization.current.bubbleRadiusDp.dp
+            ))
+            .background(
+                io.element.android.libraries.designsystem.theme.parseSetkaColorOrNull(
+                    io.element.android.libraries.designsystem.theme.LocalSetkaCustomization.current.incomingBubbleColorHex
+                ) ?: ElementTheme.colors.bgSubtleSecondary
+            )
             .padding(12.dp),
     ) {
         Row(
@@ -544,7 +554,14 @@ fun SetkaFeedPostCard(
 
         val showMedia = post.mediaMxc != null &&
             (post.msgtype == "m.image" || post.msgtype == "m.video")
-        if (showMedia && post.mediaMxc != null) {
+        if (post.mediaMxc != null && post.msgtype == "m.video") {
+            Spacer(modifier = Modifier.height(8.dp))
+            SetkaFeedVideo(
+                mediaMxc = post.mediaMxc,
+                circle = post.isVideoNote(),
+                modifier = if (post.isVideoNote()) Modifier.align(Alignment.CenterHorizontally) else Modifier,
+            )
+        } else if (showMedia && post.mediaMxc != null) {
             Spacer(modifier = Modifier.height(8.dp))
             SetkaFeedPostMedia(
                 mediaMxc = post.mediaMxc,
@@ -553,10 +570,12 @@ fun SetkaFeedPostCard(
             )
         }
 
-        if (post.body.isNotBlank()) {
+        if (post.body.isNotBlank() && !post.isVideoNote()) {
             Spacer(modifier = Modifier.height(8.dp))
+            val feedText = remember(post.body, post.formattedBody) { buildFeedText(post) }
             Text(
-                text = post.body,
+                text = feedText.text,
+                inlineContent = feedText.inlineContent,
                 style = ElementTheme.typography.fontBodyMdRegular,
                 maxLines = 8,
                 overflow = TextOverflow.Ellipsis,
@@ -686,7 +705,7 @@ private fun SetkaFeedPostMedia(
             Icon(
                 imageVector = CompoundIcons.FavouriteSolid(),
                 contentDescription = null,
-                tint = Color.Red.copy(alpha = 0.45f + 0.55f * heartAlpha),
+                tint = ElementTheme.colors.iconAccentPrimary.copy(alpha = 0.45f + 0.55f * heartAlpha),
                 modifier = Modifier
                     .align(Alignment.Center)
                     .size(72.dp)

@@ -27,6 +27,9 @@ enum class HomeNavigationBarItem(
     ),
     Channels(
         labelRes = R.string.screen_home_tab_channels
+    ),
+    Profile(
+        labelRes = R.string.screen_home_tab_profile
     );
 
     @Composable
@@ -37,6 +40,7 @@ enum class HomeNavigationBarItem(
         Spaces -> if (isSelected) CompoundIcons.SpaceSolid() else CompoundIcons.Space()
         Contacts -> if (isSelected) CompoundIcons.UserProfileSolid() else CompoundIcons.UserProfile()
         Channels -> if (isSelected) CompoundIcons.Room() else CompoundIcons.Room()
+        Profile -> if (isSelected) CompoundIcons.UserProfileSolid() else CompoundIcons.UserProfile()
     }
 
     companion object {

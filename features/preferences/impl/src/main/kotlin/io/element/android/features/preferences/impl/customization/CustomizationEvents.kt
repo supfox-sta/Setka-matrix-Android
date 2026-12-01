@@ -31,6 +31,7 @@ sealed interface CustomizationEvents {
     data class SetHomeBackgroundImageUri(val uri: String?) : CustomizationEvents
     data class SetDefaultRoomWallpaperStyle(val style: String?) : CustomizationEvents
     data class SetEnableChatAnimations(val enabled: Boolean) : CustomizationEvents
+    data class SetFastReactionEmoji(val emoji: String) : CustomizationEvents
     data class SetEnableBlurEffects(val enabled: Boolean) : CustomizationEvents
     data class SetCallAudioBackgroundStyle(val style: String) : CustomizationEvents
     data class SetCallPreferEarpieceByDefault(val enabled: Boolean) : CustomizationEvents

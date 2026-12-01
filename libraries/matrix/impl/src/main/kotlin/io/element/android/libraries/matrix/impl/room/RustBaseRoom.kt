@@ -227,13 +227,13 @@ class RustBaseRoom(
 
     override suspend fun getPermalink(): Result<String> = withContext(roomDispatcher) {
         runCatchingExceptions {
-            innerRoom.matrixToPermalink()
+            innerRoom.matrixToPermalink().replace("https://matrix.to", io.element.android.appconfig.SetkaMatrixConfig.SHARE_BASE_URL)
         }
     }
 
     override suspend fun getPermalinkFor(eventId: EventId): Result<String> = withContext(roomDispatcher) {
         runCatchingExceptions {
-            innerRoom.matrixToEventPermalink(eventId.value)
+            innerRoom.matrixToEventPermalink(eventId.value).replace("https://matrix.to", io.element.android.appconfig.SetkaMatrixConfig.SHARE_BASE_URL)
         }
     }
 
