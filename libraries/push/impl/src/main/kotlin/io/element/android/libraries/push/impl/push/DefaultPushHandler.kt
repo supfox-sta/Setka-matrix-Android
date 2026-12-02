@@ -133,7 +133,9 @@ class DefaultPushHandler(
                                         sessionId = request.sessionId,
                                         reason = "$reason - Showing fallback notification",
                                     )
-                                    mutableBatteryOptimizationStore.showBatteryOptimizationBanner()
+                                    if (buildMeta.flavorDescription != "GooglePlay") {
+                                        mutableBatteryOptimizationStore.showBatteryOptimizationBanner()
+                                    }
                                 }
                             }
                         )

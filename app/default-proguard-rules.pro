@@ -1,2 +1,1 @@
-# Don't obfuscate anything for non-enterprise builds
--dontobfuscate
+# Obfuscation enabled for release builds to meet Google Play DEX optimization requirements

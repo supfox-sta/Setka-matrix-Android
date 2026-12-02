@@ -91,6 +91,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
@@ -354,6 +355,7 @@ private fun HomeScaffold(
     var phonebookNamesByUserId by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var suggestedUsers by remember { mutableStateOf<ImmutableList<MatrixUser>>(persistentListOf()) }
     var phoneInvites by remember { mutableStateOf<ImmutableList<io.element.android.features.home.impl.components.PhoneInvite>>(persistentListOf()) }
+    val isInspectionMode = LocalInspectionMode.current
     var didSyncPhonebook by remember { mutableStateOf(false) }
     var hasContactsPermission by remember {
         mutableStateOf(
@@ -364,6 +366,7 @@ private fun HomeScaffold(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
         hasContactsPermission = granted
+        askFullScreenIntentPermissionOnce(context)
     }
     var showCreateContactDialog by remember { mutableStateOf(false) }
     var editingContact by remember { mutableStateOf<HomeContact?>(null) }
@@ -416,9 +419,15 @@ private fun HomeScaffold(
     }
 
     LaunchedEffect(Unit) {
-        // Offer to sync phone contacts early so user can discover people immediately.
-        if (!hasContactsPermission) {
+        if (isInspectionMode) return@LaunchedEffect
+        val prefs = context.getSharedPreferences("setka_prefs", Context.MODE_PRIVATE)
+        val alreadyAskedContacts = prefs.getBoolean("asked_contacts", false)
+        // Offer to sync phone contacts after login; ask full-screen call intent only once contacts prompt finishes.
+        if (!hasContactsPermission && !alreadyAskedContacts) {
+            prefs.edit().putBoolean("asked_contacts", true).apply()
             contactsPermissionLauncher.launch(Manifest.permission.READ_CONTACTS)
+        } else {
+            askFullScreenIntentPermissionOnce(context)
         }
     }
 
@@ -1789,4 +1798,22 @@ private fun invitePhoneViaSms(context: Context, phone: String) {
         addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
     }
     runCatching { context.startActivity(intent) }
+}
+
+private fun askFullScreenIntentPermissionOnce(context: Context) {
+    if (android.os.Build.VERSION.SDK_INT < 34) return
+    val activity = context as? android.app.Activity ?: return
+    runCatching {
+        val manager = activity.getSystemService(android.app.NotificationManager::class.java) ?: return
+        if (manager.canUseFullScreenIntent()) return
+        val prefs = activity.getSharedPreferences("setka_prefs", Context.MODE_PRIVATE)
+        if (prefs.getBoolean("asked_full_screen_intent", false)) return
+        prefs.edit().putBoolean("asked_full_screen_intent", true).apply()
+        activity.startActivity(
+            android.content.Intent(
+                android.provider.Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT,
+                android.net.Uri.parse("package:${activity.packageName}"),
+            )
+        )
+    }
 }

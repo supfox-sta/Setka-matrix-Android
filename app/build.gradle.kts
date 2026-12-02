@@ -56,7 +56,7 @@ android {
         splits {
             // Configures multiple APKs based on ABI.
             abi {
-                val buildingAppBundle = gradle.startParameter.taskNames.any { it.contains("bundle") }
+                val buildingAppBundle = gradle.startParameter.taskNames.any { it.contains("bundle", ignoreCase = true) }
 
                 // Enables building multiple APKs per ABI. This should be disabled when building an AAB.
                 isEnable = !buildingAppBundle
@@ -407,6 +407,8 @@ configurations.all {
         dependencySubstitution {
             val tink = libs.google.tink.get()
             substitute(module("com.google.crypto.tink:tink")).using(module("${tink.group}:${tink.name}:${tink.version}"))
+            val material = libs.google.material.get()
+            substitute(module("com.google.android.material:material")).using(module("${material.group}:${material.name}:${material.version}"))
         }
     }
 }

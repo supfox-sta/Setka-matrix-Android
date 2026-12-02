@@ -88,7 +88,6 @@ class MainActivity : NodeActivity() {
         }, 9000)
         if (savedInstanceState == null) {
             checkForAppUpdatesOnStartup()
-            askFullScreenIntentPermissionOnce()
         }
     }
 
@@ -196,41 +195,6 @@ class MainActivity : NodeActivity() {
                 introPlayer = null
             }
             .start()
-    }
-
-    /** Doze/standby delays or drops push (and call rings): ask once to be exempt from battery optimization. */
-    private fun askIgnoreBatteryOptimizationsOnce() {
-        runCatching {
-            val pm = getSystemService(android.os.PowerManager::class.java)
-            if (pm.isIgnoringBatteryOptimizations(packageName)) return
-            val prefs = getSharedPreferences("setka_prefs", MODE_PRIVATE)
-            if (prefs.getBoolean("asked_battery_opt", false)) return
-            prefs.edit().putBoolean("asked_battery_opt", true).apply()
-            startActivity(
-                android.content.Intent(
-                    android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
-                    android.net.Uri.parse("package:$packageName"),
-                )
-            )
-        }
-    }
-
-    /** Android 14+: full screen incoming-call UI needs a special permission; ask once, deep-linking to its settings. */
-    private fun askFullScreenIntentPermissionOnce() {
-        if (android.os.Build.VERSION.SDK_INT < 34) return
-        runCatching {
-            val manager = getSystemService(android.app.NotificationManager::class.java)
-            if (manager.canUseFullScreenIntent()) return
-            val prefs = getSharedPreferences("setka_prefs", MODE_PRIVATE)
-            if (prefs.getBoolean("asked_full_screen_intent", false)) return
-            prefs.edit().putBoolean("asked_full_screen_intent", true).apply()
-            startActivity(
-                android.content.Intent(
-                    android.provider.Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT,
-                    android.net.Uri.parse("package:$packageName"),
-                )
-            )
-        }
     }
 
     @Composable
@@ -436,6 +400,7 @@ class MainActivity : NodeActivity() {
     }
 
     private fun checkForAppUpdatesOnStartup() {
+        if (BuildConfig.FLAVOR == "gplay") return
         lifecycleScope.launch {
             appBindings.appUpdateService().checkForUpdate()
                 .onSuccess { updateInfo ->
