@@ -49,7 +49,7 @@ android {
     defaultConfig {
         applicationId = BuildTimeConfig.APPLICATION_ID
         targetSdk = Versions.TARGET_SDK
-        versionCode = 202603081
+        versionCode = 202603083
         versionName = Versions.VERSION_NAME
 
         // Ref: https://developer.android.com/studio/build/configure-apk-splits.html#configure-abi-split
